@@ -158,7 +158,8 @@ def test_terminate_sessions_batches_users():
         Client().force_login(user)
     with CaptureQueriesContext(connection) as queries:
         assert services.terminate_sessions([u.pk for u in users]) == 3
-    selects = [q for q in queries.captured_queries if q["sql"].startswith("SELECT") and "django_session" in q["sql"]]
+    # PostgreSQL wraps queryset.iterator() in `DECLARE _django_curs_... FOR SELECT ... FROM "django_session"`.
+    selects = [q for q in queries.captured_queries if "SELECT" in q["sql"] and "django_session" in q["sql"]]
     assert len(selects) == 1  # one pass over the active sessions, whatever the number of users
     assert all(_sessions_of(u) == 0 for u in users) and _sessions_of(keep) == 1
 
