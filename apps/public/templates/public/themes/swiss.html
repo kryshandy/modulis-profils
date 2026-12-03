@@ -1,0 +1,26 @@
+{% extends "public/themes/_base.html" %}
+{% load i18n %}
+{# Swiss — Studio Freight / Obys architectural index: 1px structural grid, crosshair alignment, strict contrast. #}
+{% block hero %}
+<header class="t-hero profile-head">
+  <div class="t-wrap">
+    <div class="t-swiss__bar" aria-hidden="true">
+      <span>00 // INDEX</span>
+      <span>{{ job|default:profile.display_name }}</span>
+      <span>{% if profile.city %}{{ profile.city.name }}{% else %}{{ theme.theme.get_category_display }}{% endif %}</span>
+    </div>
+    <div class="t-swiss__grid">
+      <div class="t-swiss__cell t-swiss__cell--id">
+        {% include "public/themes/_kicker.html" %}
+        {% include "public/themes/_identity.html" %}
+        {% include "public/themes/_actions.html" %}
+      </div>
+      <div class="t-swiss__cell t-swiss__cell--media">
+        <div class="t-swiss__frame" data-parallax="inner">{% include "public/themes/_photo.html" %}</div>
+      </div>
+    </div>
+    {% include "public/themes/_facts.html" %}
+  </div>
+</header>
+{% endblock %}
+{% block band %}{% if services %}<div class="t-band">{% include "public/themes/_marquee.html" %}</div>{% endif %}{% endblock %}

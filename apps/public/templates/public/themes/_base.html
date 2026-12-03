@@ -12,7 +12,7 @@
   {% endif %}<link rel="stylesheet" href="{{ theme_css_url }}">{% endblock %}
 {% block head %}{% if photo %}<link rel="preload" as="image" {% preload_attrs photo %} fetchpriority="high">{% endif %}{% if preview %}
   <base target="_blank">{% endif %}{% endblock %}
-{% block body_class %}t t--{{ theme.layout }} t-font--{{ theme.font_pair }} t-theme--{{ theme.theme.code }}{% if photo %} has-photo{% else %} no-photo{% endif %}{% endblock %}
+{% block body_class %}t t--{{ theme.layout }} t-font--{{ theme.font_pair }} t-theme--{{ theme.theme.code }} {{ theme.body_classes }}{% if photo %} has-photo{% else %} no-photo{% endif %}{% endblock %}
 
 {% block header %}
 <a class="t-skip" href="#main">{% translate "Aller au contenu" %}</a>

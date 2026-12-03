@@ -4,7 +4,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.platform.services import audit
 
-from .models import ProfileTheme, Theme
+from .models import ProfileTheme, Theme, UserTemplate
 
 
 @admin.register(Theme)
@@ -108,3 +108,33 @@ class ProfileThemeAdmin(admin.ModelAdmin):
         super().delete_queryset(request, queryset)
         for target in targets:
             audit(request.user, "profile_theme.delete", target)
+
+
+@admin.register(UserTemplate)
+class UserTemplateAdmin(admin.ModelAdmin):
+    list_display = ("name", "share_code", "owner", "is_shared", "updated_at")
+    list_filter = ("is_shared",)
+    search_fields = ("name", "share_code", "owner__phone")
+    list_select_related = ("owner",)
+    raw_id_fields = ("owner",)
+    readonly_fields = ("share_code", "manifest", "created_at", "updated_at")
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        audit(
+            request.user,
+            "user_template.update" if change else "user_template.create",
+            obj.share_code,
+            fields=sorted(form.changed_data),
+        )
+
+    def delete_model(self, request, obj):
+        code = obj.share_code
+        super().delete_model(request, obj)
+        audit(request.user, "user_template.delete", code)
+
+    def delete_queryset(self, request, queryset):
+        codes = list(queryset.values_list("share_code", flat=True))
+        super().delete_queryset(request, queryset)
+        for code in codes:
+            audit(request.user, "user_template.delete", code)

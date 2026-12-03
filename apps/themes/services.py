@@ -35,7 +35,45 @@ logger = logging.getLogger(__name__)
 DEFAULT_THEME_CODE = "signature"
 PREMIUM_ENTITLEMENT = "premium_themes"
 # Path segments of /espace/modeles/ that can never be a theme code.
-RESERVED_CODES = frozenset({"personnaliser", "publier", "en-ligne", "apercu", "utiliser"})
+RESERVED_CODES = frozenset(
+    {"personnaliser", "publier", "en-ligne", "apercu", "utiliser", "importer", "exporter", "mes-modeles"}
+)
+
+STYLE_OPTIONS = {
+    "density": (
+        ("compact", gettext_lazy("Compact")),
+        ("normal", gettext_lazy("Équilibré")),
+        ("airy", gettext_lazy("Aéré")),
+    ),
+    "service_card": (
+        ("card", gettext_lazy("Cartes")),
+        ("lined", gettext_lazy("Liste épurée")),
+        ("soft", gettext_lazy("Fond doux")),
+    ),
+    "gallery_grid": (
+        ("editorial", gettext_lazy("Éditoriale")),
+        ("uniform", gettext_lazy("Grille uniforme")),
+        ("tiles", gettext_lazy("Tuiles carrées")),
+    ),
+}
+STYLE_OPTION_LABELS = {
+    "density": gettext_lazy("Espacement des sections"),
+    "service_card": gettext_lazy("Style des prestations"),
+    "gallery_grid": gettext_lazy("Grille de galerie"),
+}
+STYLE_DEFAULTS = {"density": "normal", "service_card": "card", "gallery_grid": "editorial"}
+
+
+def clean_style_options(value) -> dict[str, str]:
+    """Return strictly whitelisted style-option keys/values (safe for CSS body classes)."""
+    raw = value if isinstance(value, dict) else {}
+    cleaned = {}
+    for key, choices in STYLE_OPTIONS.items():
+        allowed = {code for code, _label in choices}
+        candidate = raw.get(key)
+        cleaned[key] = candidate if isinstance(candidate, str) and candidate in allowed else STYLE_DEFAULTS[key]
+    return cleaned
+
 
 PALETTE_KEYS = ("primary", "accent", "background", "surface", "text")
 SIGNATURE_PALETTE = {
@@ -222,6 +260,8 @@ PHOTO_DISPLAY = {
     "editorial": (420, 800, "(min-width: 64rem) 26rem, 80vw"),
     "magazine": (560, 800, "(min-width: 64rem) 36rem, 100vw"),
     "centered": (360, 800, "(min-width: 64rem) 24rem, 90vw"),
+    "canvas": (440, 800, "(min-width: 64rem) 28rem, 90vw"),
+    "swiss": (460, 800, "(min-width: 64rem) 30rem, 92vw"),
 }
 LAYOUTS = tuple(Theme.Layout.values)
 CTA_MAX = 40
@@ -390,10 +430,12 @@ class ResolvedTheme:
     corners: str
     sections: list[dict]
     cta_label: str
+    style_options: dict = field(default_factory=lambda: dict(STYLE_DEFAULTS))
     version_seed: str = ""
     tokens: dict = field(default_factory=dict)
 
     def __post_init__(self):
+        self.style_options = clean_style_options(self.style_options)
         self.tokens = derive_tokens(self.palette)
 
     @property
@@ -435,8 +477,13 @@ class ResolvedTheme:
         return "/* Modulis — theme " + self.theme.code + " */\n:root{" + ";".join(props) + "}\n"
 
     @property
+    def body_classes(self) -> str:
+        opts = self.style_options
+        return f"t-dens--{opts['density']} t-srv--{opts['service_card']} t-gal--{opts['gallery_grid']}"
+
+    @property
     def version(self) -> str:
-        payload = f"{self.css()}|{self.layout}|{self.version_seed}"
+        payload = f"{self.css()}|{self.layout}|{self.body_classes}|{self.version_seed}"
         return hashlib.sha256(payload.encode()).hexdigest()[:12]
 
     def visible_sections(self) -> list[str]:
@@ -456,6 +503,7 @@ def _resolved(theme: Theme, data: dict, *, version_seed: str = "") -> ResolvedTh
         corners=corners if corners in CORNERS else "rounded",
         sections=normalize_sections(data.get("sections") or theme.sections),
         cta_label=(data.get("cta_label") or theme.cta_label or "")[:CTA_MAX],
+        style_options=clean_style_options(data.get("style_options")),
         version_seed=version_seed,
     )
 
@@ -469,6 +517,7 @@ def theme_defaults(theme: Theme) -> dict:
         "hero_variant": theme.layout,
         "cta_label": theme.cta_label,
         "sections": normalize_sections(theme.sections),
+        "style_options": dict(STYLE_DEFAULTS),
     }
 
 
@@ -481,6 +530,7 @@ def live_data(pt: ProfileTheme) -> dict:
         "hero_variant": pt.hero_variant,
         "cta_label": pt.cta_label,
         "sections": pt.sections,
+        "style_options": clean_style_options(pt.style_options),
     }
 
 
@@ -578,6 +628,7 @@ def _get_or_create_settings(profile: Profile) -> ProfileTheme:
         hero_variant=data["hero_variant"],
         cta_label=data["cta_label"],
         sections=data["sections"],
+        style_options=data["style_options"],
     )
 
 
@@ -603,6 +654,7 @@ def assign_theme(profile: Profile, theme: Theme) -> ProfileTheme:
     pt.hero_variant = data["hero_variant"]
     pt.cta_label = data["cta_label"]
     pt.sections = data["sections"]
+    pt.style_options = data["style_options"]
     pt.draft = {}
     pt.published_at = timezone.now()
     pt.published_version += 1
@@ -665,7 +717,21 @@ def clean_draft(theme: Theme, data: dict) -> dict:
         "hero_variant": hero,
         "cta_label": cta,
         "sections": normalize_sections(data.get("sections")),
+        "style_options": clean_style_options(data.get("style_options")),
     }
+
+
+@transaction.atomic
+def save_draft_for_theme(profile: Profile, theme: Theme, data: dict) -> ProfileTheme:
+    """Validate `data` against `theme` and save it as the profile's current draft."""
+    if not themes_enabled():
+        raise ThemeError(_("Le choix des modèles est momentanément indisponible."))
+    pt = _get_or_create_settings(profile)
+    clean = clean_draft(theme, data)
+    pt.draft = clean
+    pt.draft_updated_at = timezone.now()
+    pt.save(update_fields=["draft", "draft_updated_at", "updated_at"])
+    return pt
 
 
 @transaction.atomic
@@ -735,6 +801,7 @@ def publish(profile: Profile) -> PublishResult:
         pt.hero_variant = data["hero_variant"]
         pt.cta_label = data["cta_label"]
         pt.sections = data["sections"]
+        pt.style_options = data["style_options"]
         pt.draft = {}
         pt.published_at = timezone.now()
         pt.published_version += 1

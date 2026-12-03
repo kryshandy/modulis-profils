@@ -8,6 +8,7 @@ ProfileTheme  = the choice and customisations of ONE profile: the live settings 
 Every write goes through apps.themes.services (validation, contrast, publication, indexing).
 """
 
+from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -36,6 +37,8 @@ class Theme(models.Model):
         CARD = "card", _("Carte — luxe épuré")
         EDITORIAL = "editorial", _("Éditorial — serif magazine")
         MAGAZINE = "magazine", _("Vitrine — grande image")
+        CANVAS = "canvas", _("Canvas — immersif Lusion")
+        SWISS = "swiss", _("Index — architectural Studio")
 
     code = models.SlugField(_("code"), max_length=40, unique=True)
     name = models.CharField(_("nom"), max_length=60)
@@ -81,6 +84,7 @@ class ProfileTheme(models.Model):
     font_pair = models.CharField(_("typographie"), max_length=20, blank=True)
     corners = models.CharField(_("angles"), max_length=8, choices=Corners.choices, blank=True)
     hero_variant = models.CharField(_("en-tête"), max_length=16, choices=Theme.Layout.choices, blank=True)
+    style_options = models.JSONField(_("options de style"), default=dict, blank=True)
     cta_label = models.CharField(_("texte du bouton principal"), max_length=40, blank=True)
     sections = models.JSONField(
         _("sections"), default=list, blank=True, help_text=_('[{"key": "services", "visible": true}, …]')
@@ -97,3 +101,30 @@ class ProfileTheme(models.Model):
 
     def __str__(self) -> str:
         return f"{self.profile} — {self.theme}"
+
+
+class UserTemplate(models.Model):
+    """Reusable declarative template saved or imported by a user (`modulis-theme/v1`)."""
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="custom_templates",
+        verbose_name=_("propriétaire"),
+    )
+    name = models.CharField(_("nom"), max_length=60)
+    description = models.CharField(_("description"), max_length=240, blank=True)
+    share_code = models.CharField(_("code de partage"), max_length=16, unique=True)
+    is_shared = models.BooleanField(_("partageable par code"), default=False)
+    manifest = models.JSONField(_("configuration"), default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = _("modèle personnalisé")
+        verbose_name_plural = _("modèles personnalisés")
+        ordering = ["-updated_at"]
+        indexes = [models.Index(fields=["owner", "-updated_at"], name="usertpl_owner_updated_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.share_code})"
