@@ -9,6 +9,7 @@ from urllib.parse import quote, urlencode
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.db import DatabaseError, transaction
 from django.http import Http404, HttpResponse, HttpResponsePermanentRedirect
@@ -22,7 +23,7 @@ from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_safe
 
 from apps.profiles.models import Profile, SlugRegistry
-from apps.profiles.services import OPENING_DAYS, resolve_slug
+from apps.profiles.services import OPENING_DAYS, clean_https_url, resolve_slug
 from apps.seo import jsonld, selectors
 from apps.seo.meta import (
     absolute_url,
@@ -166,12 +167,17 @@ def _digits(phone: str) -> str:
 
 
 def _http_url(url: str) -> str:
-    return url if url and url.lower().startswith(("https://", "http://")) else ""
+    """Return a clean https:// URL for public rendering, or empty string if unsafe/invalid."""
+    try:
+        return clean_https_url(url, max_length=None)
+    except ValidationError:
+        return ""
 
 
 def _maps_url(profile: Profile) -> str:
-    if _http_url(profile.maps_url):
-        return profile.maps_url
+    cleaned = _http_url(profile.maps_url)
+    if cleaned:
+        return cleaned
     parts = [p for p in (profile.address, profile.district, profile.city.name if profile.city else "") if p]
     if not parts or not (profile.address or profile.district):
         return ""
@@ -633,9 +639,9 @@ def _profile_context(
     services = list(profile.services.all())
     media = list(profile.media.all())
     links = [
-        {"url": link.url, "label": link.get_kind_display(), "kind": link.kind}
+        {"url": cleaned, "label": link.get_kind_display(), "kind": link.kind}
         for link in profile.links.all()
-        if _http_url(link.url)
+        if (cleaned := _http_url(link.url))
     ]
     alt = profile_alt(name, job, city.name if city else "")
     og_version = images.og_fingerprint(profile)[:8]

@@ -3,6 +3,7 @@ is generated (ADR-0005): it is streamed from memory, never written to disk, neve
 
 import csv
 import io
+import re
 
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
@@ -101,13 +102,21 @@ class CardBatchAdmin(admin.ModelAdmin):
         return TemplateResponse(request, "admin/cards/cardbatch/generate.html", context)
 
     @staticmethod
+    def _safe_filename_reference(reference: str) -> str:
+        """Sanitize batch.reference for Content-Disposition filename (no quotes, newlines, control, or path chars)."""
+        cleaned = re.sub(r"[^A-Za-z0-9_-]+", "-", (reference or "")).strip("-_")
+        return cleaned
+
+    @staticmethod
     def _csv_response(batch, pairs):
         buffer = io.StringIO()
         writer = csv.writer(buffer)
         writer.writerow(["public_code", "url", "activation_code"])
         writer.writerows(services.batch_export_rows(pairs))
         response = HttpResponse(buffer.getvalue(), content_type="text/csv; charset=utf-8")
-        response["Content-Disposition"] = f'attachment; filename="lot-{batch.reference}.csv"'
+        safe_ref = CardBatchAdmin._safe_filename_reference(batch.reference)
+        filename = f"lot-{safe_ref}.csv" if safe_ref else "lot.csv"
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
         response["Cache-Control"] = "no-store"
         return response
 

@@ -12,6 +12,8 @@ import hashlib
 import hmac
 import logging
 import re
+import unicodedata
+import weakref
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
@@ -145,16 +147,16 @@ def generate_slug(display_name: str, trade: Trade | None = None, city: City | No
 
 
 def reserve_slug(slug: str, reason: str) -> bool:
-    """Reserve a slug if free. Returns False (and logs) if a profile already owns it."""
+    """Reserve a slug if free. Returns False (and logs) if a profile already owns or erased it."""
     slug = slug.lower()
-    existing = SlugRegistry.objects.filter(slug=slug).first()
-    if existing is None:
-        SlugRegistry.objects.create(slug=slug, kind=SlugRegistry.Kind.RESERVED, reason=reason)
+    entries = list(SlugRegistry.objects.filter(slug__in=[slug, slug_hash(slug)]))
+    if any(entry.kind != SlugRegistry.Kind.RESERVED for entry in entries):
+        logger.error("Cannot reserve %r (%s): already used by a profile", slug, reason)
+        return False
+    if any(entry.slug == slug and entry.kind == SlugRegistry.Kind.RESERVED for entry in entries):
         return True
-    if existing.kind == SlugRegistry.Kind.RESERVED:
-        return True
-    logger.error("Cannot reserve %r (%s): already used by a profile", slug, reason)
-    return False
+    SlugRegistry.objects.create(slug=slug, kind=SlugRegistry.Kind.RESERVED, reason=reason)
+    return True
 
 
 def sync_reserved_slugs() -> None:
@@ -184,6 +186,12 @@ def change_slug(profile: Profile, new_slug: str) -> Profile:
     if new_slug == profile.slug:
         return profile
     validate_slug_format(new_slug)
+    _lock_profile(profile)
+    profile.refresh_from_db()
+    if new_slug == profile.slug:
+        return profile
+    if profile.status == Profile.Status.DELETED:
+        raise ValidationError(_("Ce profil a été supprimé."))
     if slug_changes_last_year(profile) >= settings.SLUG_MAX_CHANGES_PER_YEAR:
         raise ValidationError(_("Tu as déjà changé d'adresse 3 fois cette année."))
     own_old = (
@@ -475,6 +483,11 @@ def delete_profile(profile: Profile) -> None:
     from apps.accounts.services import anonymize_user
     from apps.cards.services import disable_cards_for_profile
 
+    _lock_profile(profile)
+    profile.refresh_from_db()
+    if profile.status == Profile.Status.DELETED:
+        return
+
     urls = [f"{settings.SITE_URL}/{entry.slug}" for entry in profile.slugs.all()]
     if profile.is_indexable:
         urls += _related_urls(profile)  # computed before the wipe
@@ -623,6 +636,40 @@ def _clean_coordinate(value, limit: int):
     return number
 
 
+def _has_disallowed_url_chars(value: str) -> bool:
+    """Reject whitespace and control/format characters (C0, DEL, C1, bidi overrides)."""
+    return any(ch.isspace() or unicodedata.category(ch) in ("Cc", "Cf") for ch in value)
+
+
+def clean_https_url(url: str | None, *, max_length: int | None = 300, allow_empty: bool = False) -> str:
+    """Validate and normalise a public https:// URL; reject control/bidi chars and whitespace."""
+    raw = url or ""
+    if any(unicodedata.category(ch) in ("Cc", "Cf") for ch in raw):
+        raise ValidationError(_("Le lien contient des caractères non autorisés."))
+    cleaned = raw.strip(" ")
+    if not cleaned:
+        if allow_empty:
+            return ""
+        raise ValidationError(_("Le lien doit commencer par https://"))
+    if _has_disallowed_url_chars(cleaned):
+        raise ValidationError(_("Le lien ne doit pas contenir d'espaces."))
+    parts = urlsplit(cleaned)
+    if (
+        parts.scheme != "https"
+        or not parts.netloc
+        or not parts.hostname
+        or parts.username is not None
+        or parts.password is not None
+        or "\\" in parts.netloc
+    ):
+        raise ValidationError(_("Le lien doit commencer par https://"))
+    if not cleaned.startswith("https://"):
+        cleaned = "https://" + cleaned[len("https://") :]
+    if max_length is not None and len(cleaned) > max_length:
+        raise ValidationError(_("Le lien est trop long (%(n)d caractères maximum).") % {"n": max_length})
+    return cleaned
+
+
 def _clean_profile_fields(fields: dict) -> dict:
     unknown = set(fields) - EDITABLE_PROFILE_FIELDS
     if unknown:
@@ -638,6 +685,8 @@ def _clean_profile_fields(fields: dict) -> dict:
         fields["longitude"] = _clean_coordinate(fields["longitude"], 180)
     if "price_range" in fields:
         fields["price_range"] = " ".join((fields["price_range"] or "").split())[:20]
+    if "maps_url" in fields:
+        fields["maps_url"] = clean_https_url(fields["maps_url"], max_length=200, allow_empty=True)
     return fields
 
 
@@ -691,6 +740,34 @@ def _delete_files_on_commit(storage, name: str) -> None:
         transaction.on_commit(lambda: images.delete_stored_files(storage, names))
 
 
+class _CommitMarker:
+    __slots__ = ("__weakref__", "committed")
+
+    def __init__(self, committed: list[bool]) -> None:
+        self.committed = committed
+
+    def mark_committed(self) -> None:
+        self.committed[0] = True
+
+
+def _delete_if_uncommitted(storage, names: list[str], committed: list[bool]) -> None:
+    if not committed[0]:
+        images.delete_stored_files(storage, names)
+
+
+def _register_rollback_cleanup(storage, name: str) -> list[bool]:
+    """Delete newly written media files if the surrounding transaction or savepoint rolls back."""
+    committed = [False]
+    names = images.stored_file_names(name)
+    if not names:
+        committed[0] = True
+        return committed
+    token = _CommitMarker(committed)
+    weakref.finalize(token, _delete_if_uncommitted, storage, names, committed)
+    transaction.on_commit(token.mark_committed)
+    return committed
+
+
 # Photo -----------------------------------------------------------------------------------------
 
 
@@ -699,13 +776,27 @@ def set_photo(profile: Profile, uploaded) -> Profile:
     """Replace the profile photo (WebP + variants); the previous files are deleted after commit."""
     content = images.process_image(uploaded, max_side=images.PHOTO_MAX_SIDE)
     _lock_profile(profile)
+    profile.refresh_from_db(fields=["photo", "photo_width", "photo_height"])
     old = profile.photo.name if profile.photo else ""
-    images.store_image(profile.photo, content)
-    profile.photo_width, profile.photo_height = content.image_size
-    profile.save(update_fields=["photo", "photo_width", "photo_height", "updated_at"])
-    if old:
-        _delete_files_on_commit(profile.photo.storage, old)
-    refresh_seo_state(profile)
+    old_width, old_height = profile.photo_width, profile.photo_height
+    committed: list[bool] | None = None
+    try:
+        images.store_image(profile.photo, content)
+        committed = _register_rollback_cleanup(profile.photo.storage, profile.photo.name)
+        profile.photo_width, profile.photo_height = content.image_size
+        profile.save(update_fields=["photo", "photo_width", "photo_height", "updated_at"])
+        if old:
+            _delete_files_on_commit(profile.photo.storage, old)
+        refresh_seo_state(profile)
+    except BaseException:
+        if committed is not None:
+            committed[0] = True
+        new_name = profile.photo.name if profile.photo else ""
+        if new_name and new_name != old:
+            images.delete_stored_files(profile.photo.storage, images.stored_file_names(new_name))
+        profile.photo = old
+        profile.photo_width, profile.photo_height = old_width, old_height
+        raise
     return profile
 
 
@@ -714,6 +805,9 @@ def remove_photo(profile: Profile) -> Profile:
     if not profile.photo:
         return profile
     _lock_profile(profile)
+    profile.refresh_from_db(fields=["photo", "photo_width", "photo_height"])
+    if not profile.photo:
+        return profile
     old, storage = profile.photo.name, profile.photo.storage
     profile.photo = ""
     profile.photo_width = profile.photo_height = 0
@@ -839,9 +933,18 @@ def add_media(profile: Profile, uploaded, caption: str = "") -> ProfileMedia:
         height=height,
         order=_next_order(profile.media),
     )
-    images.store_image(media.image, content)
-    media.save()
-    refresh_seo_state(profile)
+    committed: list[bool] | None = None
+    try:
+        images.store_image(media.image, content)
+        committed = _register_rollback_cleanup(media.image.storage, media.image.name)
+        media.save()
+        refresh_seo_state(profile)
+    except BaseException:
+        if committed is not None:
+            committed[0] = True
+        if media.image and media.image.name:
+            images.delete_stored_files(media.image.storage, images.stored_file_names(media.image.name))
+        raise
     return media
 
 
@@ -877,11 +980,7 @@ def set_cover(profile: Profile, media_id: int | None) -> None:
 def _clean_link(kind: str, url: str) -> tuple[str, str]:
     if kind not in ProfileLink.Kind.values:
         raise ValidationError(_("Type de lien invalide."))
-    url = (url or "").strip()
-    parts = urlsplit(url)
-    if parts.scheme != "https" or not parts.netloc or len(url) > 300:
-        raise ValidationError(_("Le lien doit commencer par https://"))
-    return kind, url
+    return kind, clean_https_url(url, max_length=300)
 
 
 @transaction.atomic
