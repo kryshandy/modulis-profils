@@ -295,7 +295,7 @@ class TestLockout:
         assert actions("2fa.verify_failed") == 5
         assert client.get(reverse("admin:index")).status_code == 302
 
-    def test_lock_is_per_ip(self, client):
+    def test_rotating_ip_cannot_bypass_lock(self, client):
         user = make_staff()
         device = enrolled(user)
         password_login(client, user)
@@ -305,7 +305,14 @@ class TestLockout:
         device.throttling_failure_count = 0  # isolate our limiter from django-otp's own backoff
         device.save()
         response = client.post(url, {"code": totp(device.bin_key)}, REMOTE_ADDR="10.9.9.9")
-        assert response.status_code == 302
+        assert response.status_code == 429
+
+        other = make_staff("+237699000010", superuser=False)
+        other_device = enrolled(other)
+        other_client = Client()
+        password_login(other_client, other)
+        other_response = other_client.post(url, {"code": totp(other_device.bin_key)}, REMOTE_ADDR="10.9.9.9")
+        assert other_response.status_code == 302
 
 
 class TestReset:

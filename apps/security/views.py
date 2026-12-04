@@ -39,7 +39,7 @@ def staff_view(view):
     @wraps(view)
     def wrapped(request, *args, **kwargs):
         user = request.user
-        if not (user.is_authenticated and user.is_active and user.is_staff):
+        if not (user.is_authenticated and user.is_active and (user.is_staff or user.is_superuser)):
             return redirect_to_login(request.get_full_path(), reverse("admin:login"))
         response = view(request, *args, **kwargs)
         response["X-Robots-Tag"] = "noindex, nofollow"

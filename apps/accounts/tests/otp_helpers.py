@@ -84,10 +84,10 @@ class FirebaseKeys:
         claims = {
             "iss": f"https://securetoken.google.com/{PROJECT}",
             "aud": PROJECT,
-            "auth_time": now - 5,
+            "auth_time": now,
             "user_id": "uid-123",
             "sub": "uid-123",
-            "iat": now - 5,
+            "iat": now,
             "exp": now + 3600,
             "phone_number": phone,
             "firebase": {"identities": {"phone": [phone]}, "sign_in_provider": "phone"},

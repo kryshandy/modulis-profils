@@ -20,6 +20,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -105,10 +106,12 @@ def redirect_to_two_factor(request):
 
 def pending_device(user) -> TOTPDevice:
     """The unconfirmed TOTP device being enrolled: the same secret across page reloads."""
-    device = TOTPDevice.objects.filter(user=user, confirmed=False).order_by("-pk").first()
-    if device is None:
-        device = TOTPDevice.objects.create(user=user, name=TOTP_DEVICE_NAME, confirmed=False)
-    return device
+    with transaction.atomic():
+        get_user_model().objects.select_for_update().filter(pk=user.pk).only("pk").first()
+        device = TOTPDevice.objects.filter(user=user, confirmed=False).order_by("-pk").first()
+        if device is None:
+            device = TOTPDevice.objects.create(user=user, name=TOTP_DEVICE_NAME, confirmed=False)
+        return device
 
 
 def qr_svg(device: TOTPDevice) -> str:
@@ -186,20 +189,29 @@ def _attempts_key(user, request) -> str:
     return f"2fa-attempts:{user.pk}:{rate_key_ip(client_ip(request))}"
 
 
+def _user_attempts_key(user) -> str:
+    return f"2fa-attempts-user:{user.pk}"
+
+
+def _incr_attempts(key: str, window: int) -> int:
+    cache.add(key, 0, timeout=window)
+    try:
+        return cache.incr(key)
+    except ValueError:  # expired between add and incr: start a new window
+        cache.add(key, 1, timeout=window)
+        return 1
+
+
 def register_attempt(request) -> bool:
-    """Reserve one attempt for (user, IP), atomically (cache.add + cache.incr are atomic on Redis).
+    """Reserve one attempt for (user, IP) and globally for user, atomically on Redis.
 
     Returns False once STAFF_2FA_MAX_ATTEMPTS attempts were made in the window: the caller must
     refuse WITHOUT checking the code. The first refused attempt is audited.
     """
-    key = _attempts_key(request.user, request)
     window = settings.STAFF_2FA_WINDOW_SECONDS
-    cache.add(key, 0, timeout=window)
-    try:
-        attempts = cache.incr(key)
-    except ValueError:  # expired between add and incr: start a new window
-        cache.add(key, 1, timeout=window)
-        attempts = 1
+    ip_attempts = _incr_attempts(_attempts_key(request.user, request), window)
+    user_attempts = _incr_attempts(_user_attempts_key(request.user), window)
+    attempts = max(ip_attempts, user_attempts)
     if attempts == settings.STAFF_2FA_MAX_ATTEMPTS + 1:
         platform.audit(request.user, "2fa.locked", request.user.phone, ip=security_ip_hash(request))
     return attempts <= settings.STAFF_2FA_MAX_ATTEMPTS
@@ -210,6 +222,7 @@ def complete_verification(request, device) -> None:
     otp_login(request, device)
     request.session.cycle_key()
     cache.delete(_attempts_key(request.user, request))
+    cache.delete(_user_attempts_key(request.user))
 
 
 def verify(request, raw_token: str) -> str:
