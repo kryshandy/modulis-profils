@@ -11,4 +11,5 @@ urlpatterns = [
     path("confidentialite", views.privacy, name="privacy"),
     path("mentions-legales", views.notice, name="notice"),
     path("espace/conditions", views.accept, name="accept"),
+    path("espace/conditions/supprimer", views.refuse_delete, name="refuse_delete"),
 ]

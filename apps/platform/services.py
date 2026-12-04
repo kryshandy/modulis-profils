@@ -82,6 +82,12 @@ def audit(actor, action: str, target: str = "", **details) -> None:
     )
 
 
+def purge_old_audit_logs(cutoff) -> int:
+    """Delete audit log entries created strictly before `cutoff` (privacy retention policy)."""
+    deleted, _ = AuditLog.objects.filter(created_at__lt=cutoff).delete()
+    return deleted
+
+
 # --- Account management (admin actions) ------------------------------------------------------
 
 

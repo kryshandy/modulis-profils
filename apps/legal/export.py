@@ -11,6 +11,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
 from django.db.models.fields.files import FieldFile
 from django.utils import timezone
@@ -55,13 +56,37 @@ def _row(obj: models.Model, extra_exclude: frozenset[str] = frozenset()) -> dict
     return data
 
 
+def _profile_theme_data(profile) -> dict | None:
+    try:
+        pt = profile.theme_settings
+    except ObjectDoesNotExist:
+        return None
+    return {
+        "theme": pt.theme.code,
+        "palette": pt.palette,
+        "font_pair": pt.font_pair,
+        "corners": pt.corners,
+        "hero_variant": pt.hero_variant,
+        "cta_label": pt.cta_label,
+        "sections": pt.sections,
+        "style_options": getattr(pt, "style_options", {}),
+        "published_at": _value(pt.published_at),
+        "published_version": pt.published_version,
+    }
+
+
 def export_user_data(user) -> dict:
     from apps.analytics.models import DailyStat
     from apps.billing.models import Payment, Subscription
     from apps.cards.models import Card
     from apps.profiles.models import Profile
 
-    profiles = Profile.objects.filter(user=user).exclude(status=Profile.Status.DELETED).order_by("created_at")
+    profiles = (
+        Profile.objects.filter(user=user)
+        .exclude(status=Profile.Status.DELETED)
+        .select_related("theme_settings__theme")
+        .order_by("created_at")
+    )
     pages = []
     for profile in profiles:
         stats = DailyStat.objects.filter(profile=profile).order_by("day", "kind")
@@ -69,6 +94,7 @@ def export_user_data(user) -> dict:
             {
                 "page": _row(profile),
                 "url": profile.absolute_url,
+                "theme": _profile_theme_data(profile),
                 "prestations": [_row(s) for s in profile.services.order_by("order")],
                 "photos": [_row(m) for m in profile.media.order_by("order")],
                 "liens": [_row(link) for link in profile.links.order_by("order")],
@@ -90,7 +116,7 @@ def export_user_data(user) -> dict:
                 ],
             }
         )
-    return {
+    data = {
         "format": "modulis-profils/export-v1",
         "genere_le": timezone.now().isoformat(),
         "plateforme": settings.SITE_URL,
@@ -98,3 +124,8 @@ def export_user_data(user) -> dict:
         "cgu_version_en_vigueur": LEGAL_VERSION,
         "pages": pages,
     }
+    if hasattr(user, "custom_templates"):
+        data["modeles_personnalises"] = [
+            _row(tpl, frozenset({"owner"})) for tpl in user.custom_templates.order_by("-updated_at")
+        ]
+    return data

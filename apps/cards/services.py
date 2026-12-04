@@ -165,3 +165,13 @@ def active_card_code(profile: Profile) -> str | None:
         .first()
     )
     return card.public_code if card else None
+
+
+CARD_ACTIVATION_RETENTION_DAYS = 90
+
+
+def purge_old_activation_attempts(days: int = CARD_ACTIVATION_RETENTION_DAYS, *, now=None) -> int:
+    """Delete card activation attempts older than `days` (IP-hash retention limit)."""
+    cutoff = (now or timezone.now()) - timedelta(days=days)
+    deleted, _ = CardActivationAttempt.objects.filter(created_at__lt=cutoff).delete()
+    return deleted

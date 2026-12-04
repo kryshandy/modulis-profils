@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from django.contrib import messages
+from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.http import require_GET, require_http_methods
+from django.utils.translation import gettext as _
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from .conf import LEGAL_CHANGES, LEGAL_EFFECTIVE_DATE, LEGAL_VERSION, company
-from .services import needs_acceptance, record_acceptance
+from .services import needs_acceptance, record_acceptance, refuse_terms_and_delete_account
 
 
 def _context(**extra) -> dict:
@@ -36,6 +39,18 @@ def _safe_next(request, value: str) -> str:
     return "/espace/"
 
 
+def _render_accept(request, *, nxt: str, error: bool = False, delete_error: bool = False):
+    first_time = not request.user.terms_version
+    context = _context(
+        next=nxt,
+        changes=LEGAL_CHANGES,
+        first_time=first_time,
+        error=error,
+        delete_error=delete_error,
+    )
+    return render(request, "legal/accept.html", context, status=400 if (error or delete_error) else 200)
+
+
 @login_required(login_url="dashboard:login")
 @require_http_methods(["GET", "POST"])
 def accept(request):
@@ -48,6 +63,19 @@ def accept(request):
             record_acceptance(request.user)
             return redirect(nxt)
         error = True
-    first_time = not request.user.terms_version
-    context = _context(next=nxt, changes=LEGAL_CHANGES, first_time=first_time, error=error)
-    return render(request, "legal/accept.html", context, status=400 if error else 200)
+    return _render_accept(request, nxt=nxt, error=error)
+
+
+@login_required(login_url="dashboard:login")
+@require_POST
+def refuse_delete(request):
+    """Allow an authenticated pro who refuses the CGU to delete/anonymize their account directly."""
+    nxt = _safe_next(request, request.POST.get("next", ""))
+    if not needs_acceptance(request.user):
+        return redirect(nxt)
+    if request.POST.get("confirm_delete") != "1":
+        return _render_accept(request, nxt=nxt, delete_error=True)
+    refuse_terms_and_delete_account(request.user)
+    logout(request)
+    messages.info(request, _("Ton compte et tes pages ont été supprimés."))
+    return redirect("dashboard:login")

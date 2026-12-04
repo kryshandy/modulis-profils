@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -78,3 +79,22 @@ def suspend_reported_profile(report: Report, *, by=None, note: str = "") -> Prof
             )
             report.resolution_note = open_report.resolution_note
     return profile
+
+
+def purge_old_reports(cutoff) -> int:
+    """Delete handled reports (or any report on a deleted profile) created before `cutoff`."""
+    deleted, _ = (
+        Report.objects.filter(created_at__lt=cutoff)
+        .filter(~Q(status=Report.Status.OPEN) | Q(profile__status=Profile.Status.DELETED))
+        .delete()
+    )
+    return deleted
+
+
+def close_open_reports_for_profile(profile_id: int, *, note: str = "") -> int:
+    """Close every open report targeting `profile_id` (e.g. when the profile is deleted)."""
+    return Report.objects.filter(profile_id=profile_id, status=Report.Status.OPEN).update(
+        status=Report.Status.DISMISSED,
+        handled_at=timezone.now(),
+        resolution_note=note or str(_("Profil supprimé.")),
+    )

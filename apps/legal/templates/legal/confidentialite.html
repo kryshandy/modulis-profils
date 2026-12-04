@@ -41,11 +41,11 @@
       <thead><tr><th scope="col">Personnes</th><th scope="col">Données</th><th scope="col">Source</th></tr></thead>
       <tbody>
         <tr><th scope="row">Professionnels (compte)</th><td>Numéro de téléphone, date de vérification, email de secours (facultatif), nom, pays, langue, date d'acceptation des CGU, dates de connexion.</td><td>Vous</td></tr>
-        <tr><th scope="row">Professionnels (page)</th><td>Nom affiché, métier, ville, quartier, zone d'intervention, présentation, prestations et prix indicatifs, horaires, photos, liens, numéro WhatsApp et téléphone publics (facultatifs), position sur la carte (facultative), modèle et couleurs choisis.</td><td>Vous ou un agent Modulis, avec votre accord</td></tr>
+        <tr><th scope="row">Professionnels (page)</th><td>Nom affiché, métier, ville, quartier, zone d'intervention, présentation, prestations et prix indicatifs, horaires, photos, liens, numéro WhatsApp et téléphone publics (facultatifs), position sur la carte (facultative), modèle, mise en page, couleurs et personnalisations choisis.</td><td>Vous ou un agent Modulis, avec votre accord</td></tr>
         <tr><th scope="row">Cartes et offres</th><td>Cartes reliées et leur statut, offre souscrite, dates, paiements (montant, moyen, référence de transaction).</td><td>Vous, l'opérateur de paiement</td></tr>
         <tr><th scope="row">Visiteurs des pages</th><td>Type d'événement (visite, scan de carte, clic sur appeler ou WhatsApp), date, type d'appareil, site d'origine, indicateur « robot », et une empreinte anonyme recalculée chaque jour à partir de l'adresse IP. <strong>L'adresse IP elle-même n'est jamais enregistrée.</strong></td><td>Automatique</td></tr>
         <tr><th scope="row">Auteurs de signalements</th><td>Motif, message, contact facultatif, empreinte anonyme de l'adresse IP (lutte contre les abus).</td><td>Vous</td></tr>
-        <tr><th scope="row">Sécurité</th><td>Codes de connexion (conservés uniquement sous forme chiffrée irréversible), nombre d'essais, empreinte de l'adresse IP, journal des actions de l'équipe Modulis.</td><td>Automatique</td></tr>
+        <tr><th scope="row">Sécurité</th><td>Codes de connexion (conservés uniquement sous forme chiffrée irréversible), nombre d'essais, tentatives d'activation de carte (empreinte de l'adresse IP), journal des actions de l'équipe Modulis.</td><td>Automatique</td></tr>
       </tbody>
     </table>
   </div>
@@ -103,6 +103,7 @@
       <tbody>
         <tr><th scope="row">Compte et page</th><td>Tant que la page existe ; effacement immédiat à la suppression (le compte est anonymisé avec sa dernière page)</td></tr>
         <tr><th scope="row">Codes de connexion</th><td>5 minutes de validité, traces d'essais effacées après 30 jours</td></tr>
+        <tr><th scope="row">Tentatives d'activation de carte</th><td>Empreinte de l'adresse IP et résultat effacés après 90 jours</td></tr>
         <tr><th scope="row">Événements bruts de visite</th><td>13 mois, puis seuls des totaux journaliers anonymes sont conservés</td></tr>
         <tr><th scope="row">Signalements traités, journal de l'équipe</th><td>3 ans</td></tr>
         <tr><th scope="row">Paiements et factures</th><td>10 ans (obligations comptables)</td></tr>
@@ -124,7 +125,7 @@
   <ul>
     <li><strong>Accès et portabilité</strong> : Paramètres &gt; Mes données &gt; « Télécharger mes données » (fichier JSON lisible et réutilisable).</li>
     <li><strong>Rectification</strong> : modifiez votre page dans l'espace pro, à tout moment.</li>
-    <li><strong>Effacement</strong> : Paramètres &gt; Supprimer ma page.</li>
+    <li><strong>Effacement</strong> : Paramètres &gt; Supprimer ma page (ou directement depuis l'écran d'acceptation des conditions en cas de refus).</li>
   </ul>
   <p>Pour toute autre demande, écrivez à <a href="mailto:{{ legal.privacy_email }}">{{ legal.privacy_email }}</a> depuis l'email de secours de votre compte ou en indiquant le numéro concerné ; nous pouvons vous demander de confirmer votre identité par un code. Nous répondons dans un délai d'un mois. Si vous estimez que vos droits ne sont pas respectés, vous pouvez saisir l'autorité de protection des données à caractère personnel compétente au Cameroun.</p>
   <p>Une personne qui figure sur une page sans son accord (photo, nom, numéro) peut en demander le retrait par le lien « Signaler cette page » ou par email.</p>

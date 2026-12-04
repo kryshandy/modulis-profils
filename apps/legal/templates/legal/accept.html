@@ -1,4 +1,5 @@
 {% extends "legal/_layout.html" %}
+{% load i18n %}
 {% block doc_name %}Conditions d'utilisation à accepter{% endblock %}
 {% block seo %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 {% block content %}
@@ -29,7 +30,19 @@
         <p>Tu ne souhaites pas accepter ?</p>
         <a href="{% url 'dashboard:data_export' %}">Télécharger mes données</a>
         <form method="post" action="{% url 'dashboard:logout' %}">{% csrf_token %}<button type="submit" class="lg-link">Me déconnecter</button></form>
-        <p class="lg-accept__hint">Pour supprimer ta page, écris-nous à <a href="mailto:{{ legal.privacy_email }}">{{ legal.privacy_email }}</a>.</p>
+        <details class="lg-accept__hint"{% if delete_error %} open{% endif %}>
+          <summary class="lg-link">{% translate "Supprimer mon compte et mes pages" %}</summary>
+          <form method="post" action="{% url 'legal:refuse_delete' %}" class="lg-accept__form">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next }}">
+            <label class="lg-check{% if delete_error %} lg-check--error{% endif %}">
+              <input type="checkbox" name="confirm_delete" value="1" required{% if delete_error %} aria-invalid="true" aria-describedby="delete-error"{% endif %}>
+              <span>{% translate "Je confirme vouloir supprimer définitivement mon compte, mes pages et mes données." %}</span>
+            </label>
+            {% if delete_error %}<p class="lg-check__error" id="delete-error" role="alert">{% translate "Coche la case pour confirmer la suppression." %}</p>{% endif %}
+            <button type="submit" class="pf-btn pf-btn--line pf-btn--sm">{% translate "Supprimer définitivement mon compte" %}</button>
+          </form>
+        </details>
       </div>
     </div>
   </div>
