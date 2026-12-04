@@ -73,7 +73,9 @@
 .tm-detail__cta p { margin: 0; }
 
 /* Customizer --------------------------------------------------------------------------------- */
+.tm-jump-preview { justify-self: start; }
 .tm-studio { display: grid; gap: var(--space-5); align-items: start; }
+.tm-studio__preview { scroll-margin-top: calc(var(--topbar-h) + var(--space-3)); }
 .tm-editor { display: grid; gap: var(--space-4); margin: 0; }
 .tm-default-submit { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
 .tm-field { margin: 0; display: grid; gap: var(--space-3); min-width: 0; }
@@ -173,6 +175,7 @@
   .tm-publish__grid, .tm-done__grid { grid-template-columns: repeat(2, 1fr); }
 }
 @media (min-width: 64rem) {
+  .tm-jump-preview { display: none; }
   .tm-grid { grid-template-columns: repeat(3, 1fr); }
   .tm-studio { grid-template-columns: minmax(0, 1fr) 420px; }
   .tm-studio__preview { position: sticky; top: calc(var(--topbar-h) + var(--space-4)); }
