@@ -21,6 +21,7 @@ EXEMPT_NAMES = (
     "dashboard:logout",
     "dashboard:data_export",
     "legal:accept",
+    "legal:refuse_delete",
 )
 
 
