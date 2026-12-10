@@ -192,14 +192,22 @@ def request_otp(phone: str, purpose: str, *, ip_hash: str = "", channel: str | N
     ensure_phone_allowed(phone)
     ensure_access_allowed(phone)
     selected = resolve_channel(channel)
-    # Per-phone lock: count-then-insert is racy (parallel POSTs would all pass the limit check).
-    lock_key = f"otp-send-lock:{phone}"
-    if not cache.add(lock_key, 1, timeout=5):
+    # Per-phone and per-IP locks: count-then-insert is racy (parallel POSTs would slip past the limits).
+    phone_lock_key = f"otp-send-lock:{phone}"
+    if not cache.add(phone_lock_key, 1, timeout=5):
         raise TooManyRequests(_("Un code est déjà en cours d'envoi. Patiente quelques secondes."))
+    ip_lock_key = f"otp-send-lock:ip:{ip_hash}" if ip_hash else ""
+    ip_locked = False
     try:
+        if ip_lock_key:
+            if not cache.add(ip_lock_key, 1, timeout=5):
+                raise TooManyRequests(_("Un code est déjà en cours d'envoi. Patiente quelques secondes."))
+            ip_locked = True
         return _create_challenge(phone, purpose, ip_hash, selected)
     finally:
-        cache.delete(lock_key)
+        if ip_locked:
+            cache.delete(ip_lock_key)
+        cache.delete(phone_lock_key)
 
 
 def _create_challenge(phone: str, purpose: str, ip_hash: str, channel: otp.OTPChannel) -> OTPChallenge:
@@ -242,7 +250,12 @@ def deliver_queued_otp(channel_code: str, phone: str, code_ref: str, challenge_i
     """
     key = OTP_CODE_KEY.format(ref=code_ref)
     code = cache.get(key)
-    if not code:
+    if code is None:
+        cache.set(
+            DELIVERY_FAILED_KEY.format(pk=challenge_id),
+            _("L'envoi du code a expiré avant d'être traité. Demande un nouveau code."),
+            DELIVERY_FAILED_TTL,
+        )
         return
     deliver_otp(channel_code, phone, code, challenge_id, final=final)  # raises when a retry follows
     cache.delete(key)
@@ -362,6 +375,9 @@ def verify_firebase_token(id_token: str, phone: str, purpose: str) -> str:
         )
         if challenge is None or challenge.is_expired:
             error = InvalidCode(_("Ce code a expiré. Demande un nouveau code."))
+        elif claims["auth_time"] < int(challenge.created_at.timestamp()):
+            # Reject tokens from a sign-in predating this challenge (survives Redis cache eviction).
+            error = InvalidCode(_("Ce code a expiré. Demande un nouveau code."))
         elif not cache.add(_firebase_auth_key(claims), 1, settings.FIREBASE_MAX_AUTH_AGE_SECONDS + 60):
             # Replay: this Firebase sign-in (same sub + auth_time, whatever the token) was already used.
             error = InvalidCode(_("Ce code a déjà été utilisé. Demande un nouveau code."))
@@ -425,8 +441,37 @@ def anonymize_user(user: User) -> None:
         is_active=False,
         phone_verified_at=None,
     )
+    user.is_active = False
     user.set_unusable_password()
     User.objects.filter(pk=user.pk).update(password=user.password)
+    platform.terminate_sessions(user)
+
+
+def set_user_active(user_ids, active: bool, *, actor=None) -> int:
+    """Activate or deactivate accounts (by id, User instance, or iterable); deactivation drops sessions.
+
+    Returns the number of accounts whose `is_active` flag changed.
+    """
+    if user_ids is None:
+        return 0
+    items = [user_ids] if isinstance(user_ids, User | int | str) else list(user_ids)
+    ids = [getattr(item, "pk", item) for item in items if getattr(item, "pk", item) is not None]
+    if not ids:
+        return 0
+    users = list(User.objects.filter(pk__in=ids))
+    changed = [user for user in users if user.is_active != active]
+    if changed:
+        User.objects.filter(pk__in=[user.pk for user in changed]).update(is_active=active)
+        for item in items:
+            if isinstance(item, User) and item.is_active != active:
+                item.is_active = active
+    sessions = {} if active else platform.terminate_sessions_by_user(users)
+    changed_ids = {user.pk for user in changed}
+    for user in users:
+        count = sessions.get(str(user.pk), 0)
+        if user.pk in changed_ids or count:
+            platform.audit(actor, "user.activate" if active else "user.deactivate", user.phone, sessions=count)
+    return len(changed)
 
 
 # --- Staff accounts (admin) ---------------------------------------------------------------------

@@ -51,8 +51,8 @@ def test_unknown_kid_refreshes_certs_at_most_once_per_minute(keys, monkeypatch):
 
 class TestFirebaseReplay:
     def test_same_token_cannot_consume_a_second_challenge(self, keys):
-        token = keys.token(PHONE)
         services.request_otp(PHONE, "login", channel="firebase_sms")
+        token = keys.token(PHONE)
         assert services.verify_firebase_token(token, PHONE, "login") == PHONE
         services.request_otp(PHONE, "login", channel="firebase_sms")
         with pytest.raises(services.InvalidCode, match="déjà été utilisé"):
@@ -60,9 +60,9 @@ class TestFirebaseReplay:
         assert OTPChallenge.objects.filter(phone=PHONE, consumed_at__isnull=True).exists()
 
     def test_refreshed_token_of_the_same_sign_in_is_refused(self, keys):
-        auth_time = int(time.time()) - 5
+        challenge = services.request_otp(PHONE, "login", channel="firebase_sms")
+        auth_time = int(challenge.created_at.timestamp())
         token = keys.token(PHONE, auth_time=auth_time)
-        services.request_otp(PHONE, "login", channel="firebase_sms")
         services.verify_firebase_token(token, PHONE, "login")
         services.request_otp(PHONE, "login", channel="firebase_sms")
         refreshed = keys.token(PHONE, auth_time=auth_time, iat=auth_time + 2)  # same sign-in, new token
@@ -71,7 +71,7 @@ class TestFirebaseReplay:
             services.verify_firebase_token(refreshed, PHONE, "login")
 
     def test_a_failed_verification_does_not_burn_the_token(self, keys):
-        token = keys.token(PHONE)
+        token = keys.token(PHONE, auth_time=int(time.time()) + 2)
         with pytest.raises(services.InvalidCode):  # no pending challenge yet
             services.verify_firebase_token(token, PHONE, "login")
         services.request_otp(PHONE, "login", channel="firebase_sms")
