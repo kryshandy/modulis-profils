@@ -48,6 +48,9 @@ def _apply(apps, mapping):
 
 def forwards(apps, schema_editor):
     _apply(apps, RENAMES)
+    # Visitor-facing buttons speak in the visitor's voice ("mon projet"), never "ton".
+    Theme = apps.get_model("themes", "Theme")
+    Theme.objects.filter(cta_label="Discuter de ton produit").update(cta_label="Discuter de mon produit")
 
 
 def backwards(apps, schema_editor):

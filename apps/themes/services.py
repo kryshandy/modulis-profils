@@ -354,9 +354,11 @@ def derive_tokens(palette: dict) -> dict:
     bg, surface = p["background"], p["surface"]
     dark = luminance(bg) < 0.18
     text = ensure_contrast(p["text"], [bg, surface])
-    muted = ensure_contrast(mix(text, surface, 0.35), [bg, surface])
     primary = p["primary"]
     accent = p["accent"]
+    soft = mix(surface, primary, 0.14 if dark else 0.08)
+    # muted text also sits on soft tints (opening-hours card status): AA on all three
+    muted = ensure_contrast(mix(text, surface, 0.35), [bg, surface, soft])
     return {
         "primary": primary,
         "on-primary": readable_on(primary),
@@ -370,8 +372,8 @@ def derive_tokens(palette: dict) -> dict:
         "text": text,
         "muted": muted,
         "line": mix(surface, text, 0.16 if dark else 0.12),
-        "soft": mix(surface, primary, 0.14 if dark else 0.08),
-        "on-soft": ensure_contrast(text, [mix(surface, primary, 0.14 if dark else 0.08)]),
+        "soft": soft,
+        "on-soft": ensure_contrast(text, [soft]),
         # decorative only (shapes, gradients, glows): never behind text
         "primary-deep": mix(primary, "#000000", 0.34),
         "accent-soft": mix(bg, accent, 0.24),

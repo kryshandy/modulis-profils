@@ -119,6 +119,14 @@ def test_tokens_are_aa_whatever_the_user_picks(palette):
         assert services.contrast(t["primary-ink"], bg) >= 4.5
     assert services.contrast(t["on-primary"], t["primary"]) >= 4.5
     assert services.contrast(t["on-accent"], t["accent"]) >= 4.5
+    assert services.contrast(t["muted"], t["soft"]) >= 4.5  # opening-hours card status
+
+
+@pytest.mark.django_db
+def test_muted_text_is_aa_on_soft_tint_for_every_catalogue_theme():
+    for theme in Theme.objects.all():
+        t = services.derive_tokens(theme.palette)
+        assert services.contrast(t["muted"], t["soft"]) >= 4.5, theme.code
 
 
 def test_invalid_colours_never_reach_the_stylesheet():
