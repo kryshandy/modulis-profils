@@ -20,7 +20,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.billing import services as billing
 from apps.billing.models import Plan, Subscription
 from apps.cards.models import Card
-from apps.platform.services import audit
+from apps.platform.services import audit, terminate_sessions
 from apps.seo.indexing import queue_urls
 
 from . import services
@@ -484,10 +484,13 @@ class ProfileAdmin(admin.ModelAdmin):
             self.message_user(request, _("Aucun profil à effacer."), messages.WARNING)
             return None
         if request.POST.get("confirm_erase") == "yes":
+            anonymized = []
             for profile in profiles:
                 slug, pk = profile.slug, profile.pk
-                services.delete_profile(profile)
+                if user := services.delete_profile(profile, end_sessions=False):
+                    anonymized.append(user)
                 audit(request.user, "profile.erase", f"/{slug}", profile_id=pk)
+            terminate_sessions(anonymized)  # one pass over the session table for the whole batch
             self.message_user(
                 request,
                 _("%(n)d profil(s) effacé(s) définitivement. Leurs adresses répondent maintenant 410.")

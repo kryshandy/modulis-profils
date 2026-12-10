@@ -205,9 +205,15 @@ def request_otp(phone: str, purpose: str, *, ip_hash: str = "", channel: str | N
             ip_locked = True
         return _create_challenge(phone, purpose, ip_hash, selected)
     finally:
-        if ip_locked:
-            cache.delete(ip_lock_key)
-        cache.delete(phone_lock_key)
+        # Release only once the request's transaction (ATOMIC_REQUESTS) has committed: until then the new
+        # challenge is invisible to a parallel request, which would pass _check_send_limits. On rollback
+        # the callback is dropped and the 5-second TTL frees the locks.
+        doomed = [phone_lock_key] + ([ip_lock_key] if ip_locked else [])
+
+        def release_send_locks():
+            cache.delete_many(doomed)
+
+        transaction.on_commit(release_send_locks)
 
 
 def _create_challenge(phone: str, purpose: str, ip_hash: str, channel: otp.OTPChannel) -> OTPChallenge:
@@ -377,6 +383,7 @@ def verify_firebase_token(id_token: str, phone: str, purpose: str) -> str:
             error = InvalidCode(_("Ce code a expiré. Demande un nouveau code."))
         elif claims["auth_time"] < int(challenge.created_at.timestamp()):
             # Reject tokens from a sign-in predating this challenge (survives Redis cache eviction).
+            # Deliberately no clock tolerance: it would reopen a replay window; servers run NTP.
             error = InvalidCode(_("Ce code a expiré. Demande un nouveau code."))
         elif not cache.add(_firebase_auth_key(claims), 1, settings.FIREBASE_MAX_AUTH_AGE_SECONDS + 60):
             # Replay: this Firebase sign-in (same sub + auth_time, whatever the token) was already used.
@@ -432,8 +439,15 @@ def set_email(user: User, email: str) -> None:
     user.save(update_fields=["email"])
 
 
-def anonymize_user(user: User) -> None:
-    """Right to erasure: called when the last profile of an account is deleted."""
+def anonymize_user(user: User, *, end_sessions: bool = True) -> None:
+    """Right to erasure: called when the last profile of an account is deleted.
+
+    `end_sessions=False` lets a batch caller (admin erasure) end every session in ONE pass afterwards,
+    instead of one full scan of the session table per account.
+    """
+    from apps.themes.services import delete_user_templates
+
+    delete_user_templates(user)
     User.objects.filter(pk=user.pk).update(
         phone=f"+0{user.pk}",  # keeps the E.164 CHECK and uniqueness, frees the real number
         email="",
@@ -444,34 +458,8 @@ def anonymize_user(user: User) -> None:
     user.is_active = False
     user.set_unusable_password()
     User.objects.filter(pk=user.pk).update(password=user.password)
-    platform.terminate_sessions(user)
-
-
-def set_user_active(user_ids, active: bool, *, actor=None) -> int:
-    """Activate or deactivate accounts (by id, User instance, or iterable); deactivation drops sessions.
-
-    Returns the number of accounts whose `is_active` flag changed.
-    """
-    if user_ids is None:
-        return 0
-    items = [user_ids] if isinstance(user_ids, User | int | str) else list(user_ids)
-    ids = [getattr(item, "pk", item) for item in items if getattr(item, "pk", item) is not None]
-    if not ids:
-        return 0
-    users = list(User.objects.filter(pk__in=ids))
-    changed = [user for user in users if user.is_active != active]
-    if changed:
-        User.objects.filter(pk__in=[user.pk for user in changed]).update(is_active=active)
-        for item in items:
-            if isinstance(item, User) and item.is_active != active:
-                item.is_active = active
-    sessions = {} if active else platform.terminate_sessions_by_user(users)
-    changed_ids = {user.pk for user in changed}
-    for user in users:
-        count = sessions.get(str(user.pk), 0)
-        if user.pk in changed_ids or count:
-            platform.audit(actor, "user.activate" if active else "user.deactivate", user.phone, sessions=count)
-    return len(changed)
+    if end_sessions:
+        platform.terminate_sessions(user)
 
 
 # --- Staff accounts (admin) ---------------------------------------------------------------------

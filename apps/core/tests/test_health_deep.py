@@ -147,3 +147,14 @@ def test_compose_worker_has_huey_healthcheck():
     assert "run_huey" in worker_block
     assert "heartbeat_age" in worker_block
     assert "start_period:" in worker_block
+
+
+def test_healthz_deep_superuser_without_is_staff_gets_details(client):
+    """Same staff rule as the control centre (apps.security.views.staff_view)."""
+    superuser = UserFactory(is_staff=False, is_superuser=True)
+    client.force_login(superuser)
+    services.record_heartbeat()
+
+    data = client.get("/healthz?deep=1").json()
+
+    assert data["checks"]["worker"] == "ok"

@@ -50,8 +50,9 @@ def test_unknown_kid_refreshes_certs_at_most_once_per_minute(keys, monkeypatch):
 
 
 class TestFirebaseReplay:
-    def test_same_token_cannot_consume_a_second_challenge(self, keys):
-        services.request_otp(PHONE, "login", channel="firebase_sms")
+    def test_same_token_cannot_consume_a_second_challenge(self, keys, django_capture_on_commit_callbacks):
+        with django_capture_on_commit_callbacks(execute=True):  # first request commits: send locks freed
+            services.request_otp(PHONE, "login", channel="firebase_sms")
         token = keys.token(PHONE)
         assert services.verify_firebase_token(token, PHONE, "login") == PHONE
         services.request_otp(PHONE, "login", channel="firebase_sms")
@@ -59,8 +60,9 @@ class TestFirebaseReplay:
             services.verify_firebase_token(token, PHONE, "login")
         assert OTPChallenge.objects.filter(phone=PHONE, consumed_at__isnull=True).exists()
 
-    def test_refreshed_token_of_the_same_sign_in_is_refused(self, keys):
-        challenge = services.request_otp(PHONE, "login", channel="firebase_sms")
+    def test_refreshed_token_of_the_same_sign_in_is_refused(self, keys, django_capture_on_commit_callbacks):
+        with django_capture_on_commit_callbacks(execute=True):  # first request commits: send locks freed
+            challenge = services.request_otp(PHONE, "login", channel="firebase_sms")
         auth_time = int(challenge.created_at.timestamp())
         token = keys.token(PHONE, auth_time=auth_time)
         services.verify_firebase_token(token, PHONE, "login")

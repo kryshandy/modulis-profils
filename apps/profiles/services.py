@@ -475,19 +475,26 @@ def reactivate_profile(profile: Profile) -> None:
 
 
 @transaction.atomic
-def delete_profile(profile: Profile) -> None:
+def delete_profile(profile: Profile, *, end_sessions: bool = True):
     """Right to erasure: content wiped, URLs answer 410, cards disabled, slugs kept only as hashes.
 
     Files are deleted only after the transaction commits (a rollback must not lose them), and the
-    account itself is anonymised when its last page is deleted (security audit I6).
+    account itself is anonymised when its last page is deleted (security audit I6). Open reports are
+    closed, except on a suspended page: those stay open for moderators (deleting must not let a
+    reported pro get them "classés sans suite").
+
+    Returns the user when the account was anonymised (else None), so that a batch caller passing
+    `end_sessions=False` can end all their sessions in one pass.
     """
     from apps.accounts.services import anonymize_user
     from apps.cards.services import disable_cards_for_profile
+    from apps.moderation.services import close_open_reports_for_profile
 
     _lock_profile(profile)
     profile.refresh_from_db()
     if profile.status == Profile.Status.DELETED:
-        return
+        return None
+    was_suspended = profile.status == Profile.Status.SUSPENDED
 
     urls = [f"{settings.SITE_URL}/{entry.slug}" for entry in profile.slugs.all()]
     if profile.is_indexable:
@@ -531,10 +538,15 @@ def delete_profile(profile: Profile) -> None:
         is_indexable=False,
         slug=slug_hash(profile.slug)[:50],
     )
+    if not was_suspended:
+        close_open_reports_for_profile(pk)
+    anonymized = None
     if not profile.user.profiles.exclude(status=Profile.Status.DELETED).exists():
-        anonymize_user(profile.user)
+        anonymize_user(profile.user, end_sessions=end_sessions)
+        anonymized = profile.user
     transaction.on_commit(lambda: _delete_files(files, og_prefix=f"{pk}-"))
     _queue_indexing(urls)
+    return anonymized
 
 
 def _delete_files(names: list[str], *, og_prefix: str) -> None:
@@ -637,11 +649,6 @@ def _clean_coordinate(value, limit: int):
     return number
 
 
-def _has_disallowed_url_chars(value: str) -> bool:
-    """Reject whitespace and control/format characters (C0, DEL, C1, bidi overrides)."""
-    return any(ch.isspace() or unicodedata.category(ch) in ("Cc", "Cf") for ch in value)
-
-
 def clean_https_url(url: str | None, *, max_length: int | None = 300, allow_empty: bool = False) -> str:
     """Validate and normalise a public https:// URL; reject control/bidi chars and whitespace."""
     raw = url or ""
@@ -652,13 +659,19 @@ def clean_https_url(url: str | None, *, max_length: int | None = 300, allow_empt
         if allow_empty:
             return ""
         raise ValidationError(_("Le lien doit commencer par https://"))
-    if _has_disallowed_url_chars(cleaned):
+    if any(ch.isspace() for ch in cleaned):  # control/bidi chars were rejected above
         raise ValidationError(_("Le lien ne doit pas contenir d'espaces."))
-    parts = urlsplit(cleaned)
+    try:
+        # urlsplit/.hostname/.port raise ValueError on malformed input ("https://[abc/", port 99999):
+        # that must surface as a form error, never as a 500 on the editor or the public page.
+        parts = urlsplit(cleaned)
+        hostname, _port = parts.hostname, parts.port
+    except ValueError as exc:
+        raise ValidationError(_("Le lien n'est pas une adresse valide.")) from exc
     if (
         parts.scheme != "https"
         or not parts.netloc
-        or not parts.hostname
+        or not hostname
         or parts.username is not None
         or parts.password is not None
         or "\\" in parts.netloc

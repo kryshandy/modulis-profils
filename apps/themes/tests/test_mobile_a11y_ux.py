@@ -18,7 +18,9 @@ pytestmark = pytest.mark.django_db
 INLINE_SCRIPT_RE = re.compile(r"<script(?![^>]*\bsrc=)(?![^>]*application/ld\+json)[^>]*>", re.I)
 
 
-def test_faq_summary_uses_span_heading_not_h3(client):
+def test_faq_questions_are_real_h3_headings(client):
+    """HTML allows heading content in <summary>; a real <h3> keeps FAQ questions in the page outline
+    (search engines ignore role="heading", and summary's button role overrides it for screen readers)."""
     profile = indexable_profile()
     b = block_services.add_block(profile, "faq")
     errors = block_services.update_block(
@@ -28,8 +30,8 @@ def test_faq_summary_uses_span_heading_not_h3(client):
 
     html = client.get(f"/{profile.slug}").content.decode()
     faq_html = re.search(r'<div class="t-faq">.*?</div>\s*</section>', html, re.S).group(0)
-    assert not re.search(r"<summary[^>]*>.*?<h3\b", faq_html, re.S)
-    assert '<span class="t-faq__qt" role="heading" aria-level="3">Intervention rapide ?</span>' in faq_html
+    assert '<h3 class="t-faq__qt">Intervention rapide ?</h3>' in faq_html
+    assert 'role="heading"' not in faq_html
 
 
 def test_dashboard_more_summary_never_has_aria_current(logged_client, profile):

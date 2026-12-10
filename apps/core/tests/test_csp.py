@@ -66,12 +66,12 @@ def test_firebase_csp_restricts_to_configured_auth_domain(settings):
 
 
 def test_firebase_csp_falls_back_safely_when_unset(settings):
-    for bad in ("", "   ", "bad domain\r\n"):
+    for bad in ("", "   ", "bad domain\r\n", "https://[bad"):
         settings.FIREBASE_WEB_AUTH_DOMAIN = bad
         response = type("R", (), {})()
         csp.allow(response, csp.FIREBASE)
         assert "https://*.firebaseapp.com" not in response._csp_update["frame-src"]
-        assert response._csp_update["frame-src"] == ["https://www.google.com"]
+        assert response._csp_update["frame-src"] == csp.FIREBASE["frame-src"]
         assert "https://identitytoolkit.googleapis.com" in response._csp_update["connect-src"]
 
 
@@ -89,9 +89,17 @@ def test_card_activation_otp_step_allows_firebase(client, settings, django_captu
     assert "https://www.gstatic.com" in policy and "https://identitytoolkit.googleapis.com" in policy
 
 
+def test_firebase_google_sources_are_path_scoped():
+    """Bare www.gstatic.com / www.google.com hosts expose JSONP endpoints usable to bypass the CSP."""
+    for directive in ("script-src", "frame-src"):
+        for source in csp.FIREBASE[directive]:
+            if "google.com" in source or "gstatic.com" in source:
+                assert source.endswith("/") and source.count("/") >= 4, source
+
+
 def test_allow_merges_policies_without_duplicates():
     response = type("R", (), {})()
     csp.allow(response, csp.TURNSTILE)
     csp.allow(response, csp.FIREBASE, csp.TURNSTILE)
     assert response._csp_update["frame-src"].count("https://challenges.cloudflare.com") == 1
-    assert "https://www.google.com" in response._csp_update["frame-src"]
+    assert "https://www.google.com/recaptcha/" in response._csp_update["frame-src"]

@@ -40,17 +40,19 @@ class TestRequestOtp:
         with pytest.raises(services.PhoneNotAllowed):
             services.request_otp("+33612345678", "login")
 
-    def test_per_phone_limit(self, settings):
+    def test_per_phone_limit(self, settings, django_capture_on_commit_callbacks):
         settings.OTP_MAX_SENDS_PER_PHONE_PER_HOUR = 2
-        services.request_otp(PHONE, "login", ip_hash="a")
-        services.request_otp(PHONE, "login", ip_hash="b")
+        for ip_hash in ("a", "b"):  # separate, committed requests (the send locks are freed on commit)
+            with django_capture_on_commit_callbacks(execute=True):
+                services.request_otp(PHONE, "login", ip_hash=ip_hash)
         with pytest.raises(services.TooManyRequests):
             services.request_otp(PHONE, "login", ip_hash="c")
 
-    def test_per_ip_limit(self, settings):
+    def test_per_ip_limit(self, settings, django_capture_on_commit_callbacks):
         settings.OTP_MAX_SENDS_PER_IP_PER_HOUR = 2
-        services.request_otp("+237690000002", "login", ip_hash="same")
-        services.request_otp("+237690000003", "login", ip_hash="same")
+        for phone in ("+237690000002", "+237690000003"):  # separate, committed requests
+            with django_capture_on_commit_callbacks(execute=True):
+                services.request_otp(phone, "login", ip_hash="same")
         with pytest.raises(services.TooManyRequests):
             services.request_otp("+237690000004", "login", ip_hash="same")
 

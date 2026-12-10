@@ -136,6 +136,16 @@ En cas de téléphone **volé**, changez aussi votre mot de passe (ci-dessous) e
   compte signale un mot de passe compromis → le changer.
 - Un compte d'équipe sans 2FA activée apparaît dans la colonne « 2FA » de la liste des utilisateurs (et dans le
   résumé `apps.security.services.two_factor_summary()` destiné au centre de contrôle).
+- **Verrou de la double authentification (compromis assumé)** : après 5 codes faux en 10 minutes
+  (`STAFF_2FA_MAX_ATTEMPTS`, `STAFF_2FA_WINDOW_SECONDS`), le compte est bloqué pour toutes les adresses IP,
+  y compris pour son vrai titulaire. Cela empêche de deviner le code depuis plusieurs IP, mais quelqu'un qui
+  connaît **déjà le mot de passe** peut gêner le titulaire. Conduite à tenir : le blocage se lève seul au bout de
+  10 minutes ; un `2fa.locked` que le titulaire n'a pas provoqué signifie que son mot de passe est connu d'un
+  tiers → **changer le mot de passe immédiatement** (section 6), ce qui coupe l'attaque à la source.
+- **Horloge du serveur synchronisée (NTP obligatoire)** : la connexion par SMS Firebase refuse, sans tolérance,
+  tout jeton émis avant la demande de code (protection contre la réutilisation d'un ancien jeton). Un serveur dont
+  l'horloge avance de plusieurs secondes sur celle de Google refuserait des connexions légitimes : vérifier
+  `timedatectl` (« System clock synchronized: yes ») à l'installation du serveur.
 
 ## Super-admin d'évaluation (mot de passe fixe, à supprimer)
 

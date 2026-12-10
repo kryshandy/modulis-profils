@@ -7,20 +7,21 @@ from apps.platform import health, services
 
 def _is_active_staff(request) -> bool:
     user = getattr(request, "user", None)
-    return bool(user is not None and user.is_authenticated and user.is_active and user.is_staff)
+    # Same rule as apps.security.views.staff_view: an active staff member or superuser.
+    return bool(user is not None and user.is_authenticated and user.is_active and (user.is_staff or user.is_superuser))
 
 
 @never_cache
 @transaction.non_atomic_requests
 def healthz(request):
     """Liveness + DB/cache readiness check; staff ?deep=1 adds Huey worker heartbeat status."""
-    db_check = health._database()
-    cache_check = health._cache()
+    db_check = health.database_check()
+    cache_check = health.cache_check()
     db_ok = db_check.state != health.ERROR
     cache_ok = cache_check.state != health.ERROR
 
     if request.GET.get("deep") == "1" and db_ok and _is_active_staff(request):
-        worker_check = health._heartbeat() if cache_ok else health.Check("worker", health.ERROR, "")
+        worker_check = health.worker_check() if cache_ok else health.Check("worker", health.ERROR, "")
         worker_ok = worker_check.state != health.ERROR
         checks = {
             "db": db_check.state,

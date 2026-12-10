@@ -360,7 +360,7 @@ def import_by_share_code(
 ) -> tuple[ProfileTheme, UserTemplate]:
     """Import a shared template by its `MOD-XXXX-XXXX` code (or one owned by the same user)."""
     code = normalize_share_code(share_code)
-    tpl = UserTemplate.objects.filter(share_code=code).first()
+    tpl = UserTemplate.objects.filter(share_code=code, owner__is_active=True).first()
     if tpl is None or (not tpl.is_shared and tpl.owner_id != profile.user_id):
         raise ValidationError(_("Aucun modèle partagé ne correspond à ce code."))
     pt = apply_manifest(profile, tpl.manifest, apply_blocks=apply_blocks)

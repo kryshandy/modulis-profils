@@ -80,14 +80,22 @@ class TestRequestOtpIpLock:
         assert cache.get(ip_lock_key) == 1
         assert not OTPChallenge.objects.filter(phone="+237690000301").exists()
 
-    def test_ip_lock_is_released_after_success_and_on_limit_error(self, settings):
+    def test_locks_are_held_until_commit_then_released(self, settings, django_capture_on_commit_callbacks):
         settings.OTP_MAX_SENDS_PER_IP_PER_HOUR = 1
-        services.request_otp("+237690000301", "login", ip_hash="ip-1")
+        with django_capture_on_commit_callbacks(execute=False) as callbacks:
+            services.request_otp("+237690000301", "login", ip_hash="ip-1")
+        # Not committed yet: the challenge is invisible to other requests, so the locks must still hold.
+        assert cache.get("otp-send-lock:ip:ip-1") == 1
+        assert cache.get("otp-send-lock:+237690000301") == 1
+        for callback in callbacks:
+            callback()
         assert cache.get("otp-send-lock:ip:ip-1") is None
+        assert cache.get("otp-send-lock:+237690000301") is None
 
-        with pytest.raises(services.TooManyRequests):
+        with django_capture_on_commit_callbacks(execute=True), pytest.raises(services.TooManyRequests):
             services.request_otp("+237690000302", "login", ip_hash="ip-1")
         assert cache.get("otp-send-lock:ip:ip-1") is None
+        assert cache.get("otp-send-lock:+237690000302") is None
 
     def test_empty_ip_hash_skips_ip_lock(self):
         with mock.patch.object(cache, "add", wraps=cache.add) as spy_add:
@@ -143,8 +151,12 @@ class TestAnonymizeUser:
         assert c1.get(reverse("dashboard:home")).status_code == 302
 
 
-class TestSetUserActive:
+class TestSetUsersActive:
+    """platform.set_users_active is what the admin actions call (the duplicate in accounts was removed)."""
+
     def test_activates_and_deactivates_users_and_terminates_sessions(self):
+        from apps.platform import services as platform
+
         actor = User.objects.create_superuser("+237690000399", "Super-secret-password-2026!")
         u1 = UserFactory(phone="+237690000320")
         u2 = UserFactory(phone="+237690000321")
@@ -153,20 +165,16 @@ class TestSetUserActive:
         c2.force_login(u2)
         s1, s2 = c1.session.session_key, c2.session.session_key
 
-        changed = services.set_user_active([u1.pk, u2.pk], False, actor=actor)
-        assert changed == 2
+        assert platform.set_users_active([u1, u2], False, actor=actor) == 2
         u1.refresh_from_db()
         u2.refresh_from_db()
         assert not u1.is_active and not u2.is_active
         assert not Session.objects.filter(session_key__in=[s1, s2]).exists()
         assert AuditLog.objects.filter(action="user.deactivate").count() == 2
 
-        # Idempotent when already inactive.
-        assert services.set_user_active([u1.pk, u2.pk], False, actor=actor) == 0
+        assert platform.set_users_active([u1, u2], False, actor=actor) == 0  # idempotent
 
-        # Reactivate single User instance.
-        assert services.set_user_active(u1, True, actor=actor) == 1
-        assert u1.is_active is True
+        assert platform.set_users_active([u1], True, actor=actor) == 1
         u1.refresh_from_db()
         assert u1.is_active is True
         assert AuditLog.objects.filter(action="user.activate").count() == 1

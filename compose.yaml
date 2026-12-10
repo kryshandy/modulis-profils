@@ -39,12 +39,14 @@ services:
     <<: *django
     command: ["python", "manage.py", "run_huey_dev"]  # auto-reload in dev (prod uses run_huey)
     healthcheck:
+      # Worker alive = a real `manage.py run_huey*` process (our own pid excluded: this command's text
+      # contains "run_huey" too) AND a fresh heartbeat written by the worker in Redis.
       test:
         [
           "CMD",
           "python",
           "-c",
-          "import glob, sys, django; cmds = [open(p, 'rb').read().replace(b'\\x00', b' ') for p in glob.glob('/proc/[0-9]*/cmdline')]; alive = any(b'run_huey' in c for c in cmds); django.setup(); from apps.platform import services; age = services.heartbeat_age(); sys.exit(0 if alive and age is not None and age <= services.HEARTBEAT_LATE_SECONDS else 1)",
+          "import glob, os, sys, django\nme = f'/proc/{os.getpid()}/cmdline'\ndef argv(path):\n    try:\n        return open(path, 'rb').read()\n    except OSError:\n        return b''\nalive = any(b'manage.py\\x00run_huey' in argv(p) for p in glob.glob('/proc/[0-9]*/cmdline') if p != me)\ndjango.setup()\nfrom apps.platform import services\nage = services.heartbeat_age()\nsys.exit(0 if alive and age is not None and age <= services.HEARTBEAT_LATE_SECONDS else 1)",
         ]
       interval: 30s
       timeout: 10s

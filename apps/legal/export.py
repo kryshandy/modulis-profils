@@ -103,7 +103,10 @@ def export_user_data(user) -> dict:
                     for b in profile.blocks.order_by("pk")
                 ],
                 "cartes": [_row(c) for c in Card.objects.filter(profile=profile).order_by("activated_at")],
-                "abonnements": [_row(s) for s in Subscription.objects.filter(profile=profile).order_by("starts_at")],
+                "abonnements": [
+                    _row(s, frozenset({"note"}))  # staff-only internal comment
+                    for s in Subscription.objects.filter(profile=profile).order_by("starts_at")
+                ],
                 "paiements": [_row(p) for p in Payment.objects.filter(profile=profile).order_by("created_at")],
                 "statistiques_journalieres": [
                     {
@@ -123,9 +126,8 @@ def export_user_data(user) -> dict:
         "compte": _row(user, frozenset({"is_staff", "is_superuser", "groups", "user_permissions", "last_login"})),
         "cgu_version_en_vigueur": LEGAL_VERSION,
         "pages": pages,
-    }
-    if hasattr(user, "custom_templates"):
-        data["modeles_personnalises"] = [
+        "modeles_personnalises": [
             _row(tpl, frozenset({"owner"})) for tpl in user.custom_templates.order_by("-updated_at")
-        ]
+        ],
+    }
     return data

@@ -1,5 +1,4 @@
 from datetime import timedelta
-from types import SimpleNamespace
 
 import pytest
 from django.urls import reverse
@@ -15,7 +14,7 @@ from apps.moderation.services import close_open_reports_for_profile, purge_old_r
 from apps.platform.models import AuditLog
 from apps.platform.services import purge_old_audit_logs
 from apps.profiles.models import Profile
-from apps.themes.models import ProfileTheme, Theme
+from apps.themes.models import ProfileTheme, Theme, UserTemplate
 from tests.factories import CardFactory, ProfileFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
@@ -65,34 +64,26 @@ def test_export_without_profile_theme_sets_none():
     profile = ProfileFactory()
     data = export_user_data(profile.user)
     assert data["pages"][0]["theme"] is None
-    assert "modeles_personnalises" not in data
+    assert data["modeles_personnalises"] == []
 
 
-def test_export_safely_includes_custom_templates_when_present():
+def test_export_includes_own_custom_templates_only():
     user = UserFactory()
-    fake_tpl = SimpleNamespace(
-        owner=user,
-        name="Mon modèle",
-        share_code="MOD12345",
-        is_shared=True,
-        _meta=SimpleNamespace(
-            concrete_fields=[
-                SimpleNamespace(name="owner", choices=None),
-                SimpleNamespace(name="name", choices=None),
-                SimpleNamespace(name="share_code", choices=None),
-                SimpleNamespace(name="is_shared", choices=None),
-            ]
-        ),
+    manifest = {"schema": "modulis-theme/v1", "meta": {"name": "Mon modèle"}}
+    UserTemplate.objects.create(
+        owner=user, name="Mon modèle", share_code="MOD-AAAA-BBBB", is_shared=True, manifest=manifest
     )
-
-    class _FakeManager:
-        def order_by(self, *_args):
-            return [fake_tpl]
-
-    user.custom_templates = _FakeManager()
+    UserTemplate.objects.create(owner=UserFactory(), name="Pas à moi", share_code="MOD-CCCC-DDDD")
 
     data = export_user_data(user)
-    assert data["modeles_personnalises"] == [{"name": "Mon modèle", "share_code": "MOD12345", "is_shared": True}]
+
+    assert len(data["modeles_personnalises"]) == 1
+    exported = data["modeles_personnalises"][0]
+    assert exported["name"] == "Mon modèle"
+    assert exported["share_code"] == "MOD-AAAA-BBBB"
+    assert exported["is_shared"] is True
+    assert exported["manifest"] == manifest
+    assert "owner" not in exported
 
 
 # --- Autonomous CGU refusal / account deletion --------------------------------------------------

@@ -28,7 +28,7 @@ from django.utils.translation import gettext_lazy
 
 from apps.profiles.models import Profile
 
-from .models import ProfileTheme, Theme
+from .models import ProfileTheme, Theme, UserTemplate
 
 logger = logging.getLogger(__name__)
 
@@ -603,6 +603,13 @@ def gallery_themes(category: str | None = None):
 
 class ThemeError(Exception):
     """A business rule refused the action (message is user-facing)."""
+
+
+def delete_user_templates(user) -> int:
+    """Right to erasure: a template's manifest can hold the pro's name and block texts, and a shared
+    code would keep spreading them after the account is gone. Called when the account is anonymized."""
+    deleted, _per_model = UserTemplate.objects.filter(owner=user).delete()
+    return deleted
 
 
 def themes_enabled() -> bool:

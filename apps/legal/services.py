@@ -27,7 +27,6 @@ def record_acceptance(user) -> None:
 def refuse_terms_and_delete_account(user) -> int:
     """Erase every live profile and anonymize the account when a pro refuses the CGU."""
     from apps.accounts.services import anonymize_user
-    from apps.moderation.services import close_open_reports_for_profile
     from apps.platform.services import audit
     from apps.profiles.models import Profile
     from apps.profiles.services import delete_profile
@@ -35,8 +34,7 @@ def refuse_terms_and_delete_account(user) -> int:
     audit(user, "terms.refuse_delete", target=f"user:{user.pk}")
     live_profiles = list(Profile.objects.filter(user=user).exclude(status=Profile.Status.DELETED))
     for profile in live_profiles:
-        delete_profile(profile)
-        close_open_reports_for_profile(profile.pk)
+        delete_profile(profile)  # also closes open reports, except on a suspended page
     if not live_profiles:
         anonymize_user(user)
     return len(live_profiles)

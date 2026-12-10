@@ -67,8 +67,21 @@ def _drop_empty(data: dict) -> dict:
     return {k: v for k, v in data.items() if v not in (None, "", [], {})}
 
 
+def safe_https_url(url: str | None) -> str:
+    """The URL as the public page renders it (profiles.clean_https_url), or '' when the page hides it:
+    structured data must never publish a link absent from the HTML (http://, bidi chars, malformed)."""
+    from django.core.exceptions import ValidationError
+
+    from apps.profiles.services import clean_https_url
+
+    try:
+        return clean_https_url(url, max_length=None)
+    except ValidationError:
+        return ""
+
+
 def http_links(urls: Iterable[str]) -> list[str]:
-    return [u for u in urls if u and u.lower().startswith(("https://", "http://"))]
+    return [cleaned for cleaned in (safe_https_url(u) for u in urls) if cleaned]
 
 
 # --- ids ---------------------------------------------------------------------------------------
@@ -208,8 +221,8 @@ def profile_entity(profile, *, image_url: str = "") -> dict:
     else:
         area = clean_text(profile.service_area)
         data["areaServed"] = area or (city.name if city else "")
-        if profile.maps_url and profile.maps_url.startswith("https://"):
-            data["hasMap"] = profile.maps_url
+        if has_map := safe_https_url(profile.maps_url):
+            data["hasMap"] = has_map
         data["geo"] = geo_coordinates(profile)
         data["openingHoursSpecification"] = opening_hours_specification(getattr(profile, "opening_hours", None))
         data["priceRange"] = clean_text(getattr(profile, "price_range", "") or "")[:100]

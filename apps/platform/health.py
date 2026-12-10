@@ -147,6 +147,19 @@ def _runtime() -> list[Check]:
     return checks
 
 
+# Public API for the /healthz probe (apps.core): cheap checks only, no counts or runtime details.
+def database_check() -> Check:
+    return _database()
+
+
+def cache_check() -> Check:
+    return _cache()
+
+
+def worker_check() -> Check:
+    return _heartbeat()
+
+
 def report() -> list[Check]:
     return [_database(), _cache(), _storage(), _heartbeat(), _kliz(), *_counts(), *_runtime()]
 
