@@ -23,6 +23,7 @@
 .t--split_photo .t-service { min-height: 0; }
 .t--split_photo .t-service__num { padding-bottom: .5rem; margin-bottom: 0; }
 .t--split_photo .t-lede { max-width: 24ch; }
+.t--split_photo .t-fact--text dd { font-size: clamp(1rem, 1.35vw, 1.55rem); line-height: 1.15; hyphens: none; overflow-wrap: break-word; }
 
 @media (min-width: 64rem) {
   .t-studio { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }

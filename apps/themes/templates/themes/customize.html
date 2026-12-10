@@ -13,6 +13,8 @@
 
   {% if error %}<p class="alert alert--error" role="alert">{{ error }}</p>{% endif %}
 
+  <a class="btn btn--ghost btn--small tm-jump-preview" href="#tm-preview">{% icon "eye" %}<span>{% translate "Voir l'aperçu en direct" %}</span></a>
+
   <div class="tm-studio">
     <form class="tm-editor" method="post" action="{% url 'themes:customize' %}" data-theme-editor novalidate>
       {% csrf_token %}
@@ -157,7 +159,7 @@
       </div>
     </form>
 
-    <div class="tm-studio__preview">
+    <div class="tm-studio__preview" id="tm-preview" tabindex="-1">
       {% include "themes/partials/preview_frame.html" with title=theme.name %}
     </div>
   </div>

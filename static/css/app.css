@@ -699,8 +699,8 @@ details[open] > summary.btn { margin-bottom:var(--space-4);}
 }
 .more > summary::-webkit-details-marker { display:none;}
 .bottomnav .icon { width:24px;height:24px;transition:background-color .3s, color .3s;}
-.bottomnav [aria-current="page"] { color:var(--color-ink);}
-.bottomnav [aria-current="page"] .icon {
+.bottomnav [aria-current="page"], .bottomnav .more > summary.is-current { color:var(--color-ink);}
+.bottomnav [aria-current="page"] .icon, .bottomnav .more > summary.is-current .icon {
   background:var(--color-ok-bg);color:var(--color-primary);border-radius:var(--radius-pill);width:50px;padding:3px 13px;box-sizing:content-box;height:22px;
 }
 .more { position:relative;}

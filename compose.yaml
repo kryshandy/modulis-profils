@@ -38,6 +38,18 @@ services:
   worker:
     <<: *django
     command: ["python", "manage.py", "run_huey_dev"]  # auto-reload in dev (prod uses run_huey)
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import glob, sys, django; cmds = [open(p, 'rb').read().replace(b'\\x00', b' ') for p in glob.glob('/proc/[0-9]*/cmdline')]; alive = any(b'run_huey' in c for c in cmds); django.setup(); from apps.platform import services; age = services.heartbeat_age(); sys.exit(0 if alive and age is not None and age <= services.HEARTBEAT_LATE_SECONDS else 1)",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 75s
 
   db:
     image: postgres:17-alpine
