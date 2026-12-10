@@ -8,6 +8,7 @@ requires-python = ">=3.13"
 line-length = 120
 target-version = "py313"
 extend-exclude = ["*/migrations/*"]
+cache-dir = "/tmp/modulis-ruff-cache"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "DJ", "S", "SIM", "C4", "RUF"]
@@ -26,11 +27,14 @@ ignore = [
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 python_files = ["test_*.py"]
 addopts = "-q --strict-markers --reuse-db"
+cache_dir = "/tmp/modulis-pytest-cache"
+norecursedirs = [".*", "backups", "media", "staticfiles", "node_modules", "__pycache__"]
 filterwarnings = ["ignore::DeprecationWarning:huey.*"]
 
 [tool.coverage.run]
 source = ["apps"]
 omit = ["*/migrations/*", "*/tests/*"]
+data_file = "/tmp/modulis-coverage"
 
 [tool.coverage.report]
 skip_covered = true

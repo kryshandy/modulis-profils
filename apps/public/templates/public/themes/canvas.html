@@ -1,0 +1,28 @@
+{% extends "public/themes/_base.html" %}
+{% load i18n %}
+{# Canvas — Lusion / Linear spatial direction: telemetry HUD bar, dual radial aura, framed stage viewport. #}
+{% block hero %}
+<header class="t-hero profile-head">
+  <div class="t-canvas__aura" aria-hidden="true"></div>
+  <div class="t-wrap">
+    <div class="t-canvas__hud" aria-hidden="true">
+      <span class="t-canvas__coord">00 // {{ initials }}</span>
+      <span class="t-canvas__meta">{{ job|default:profile.display_name }}{% if profile.city %} · {{ profile.city.name }}{% endif %}</span>
+      <span class="t-canvas__pulse">{{ theme.theme.name }}</span>
+    </div>
+    <div class="t-canvas__grid">
+      <div class="t-hero__text">
+        {% include "public/themes/_kicker.html" %}
+        {% include "public/themes/_identity.html" %}
+        {% include "public/themes/_actions.html" %}
+      </div>
+      <div class="t-canvas__stage">
+        <div class="t-canvas__viewport" data-parallax="inner">{% include "public/themes/_photo.html" %}</div>
+        {% with first=services.0 %}{% if first %}<p class="t-canvas__badge"><span class="t-canvas__badge-k">01 · {% translate "À la une" %}</span><span class="t-canvas__badge-v">{{ first.title }}{% if first.price_label %} — {{ first.price_label }}{% endif %}</span></p>{% endif %}{% endwith %}
+      </div>
+    </div>
+    {% include "public/themes/_facts.html" %}
+  </div>
+</header>
+{% endblock %}
+{% block band %}{% if services %}<div class="t-band">{% include "public/themes/_marquee.html" %}</div>{% endif %}{% endblock %}

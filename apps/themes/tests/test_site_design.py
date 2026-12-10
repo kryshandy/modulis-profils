@@ -222,13 +222,62 @@ def test_each_font_pair_loads_at_most_two_files(pair):
 
 def test_catalogue_uses_every_layout_and_new_fonts():
     themes_ = list(Theme.objects.all())
+    assert len(themes_) == 35
     assert {t.layout for t in themes_} == set(services.LAYOUTS)
     assert {"archivo", "fraunces", "instrument", "bricolage"} <= {t.font_pair for t in themes_}
     premium = {t.code for t in themes_ if t.is_premium}
-    assert premium == {"saveur", "atelier", "cabinet", "objectif", "prestige"}
+    assert premium == {
+        "saveur",
+        "atelier",
+        "cabinet",
+        "objectif",
+        "prestige",
+        "index",
+        "obsidienne",
+        "architecte",
+        "botanique",
+        "braise",
+        "avantgarde",
+        "equilibre",
+        "verdict",
+        "comptoir",
+        "pellicule",
+        "academia",
+    }
+    for category in Theme.Category.values:
+        in_cat = [t for t in themes_ if t.category == category]
+        assert len(in_cat) >= 3, category
+        assert any(not t.is_premium for t in in_cat), f"{category} missing free theme"
+        assert any(t.is_premium for t in in_cat), f"{category} missing premium theme"
+    for layout in services.LAYOUTS:
+        assert any(t.layout == layout and not t.is_premium and t.is_active for t in themes_), layout
+        assert finders.find(f"img/themes/layout-{layout}.svg"), layout
+    for theme in themes_:
+        assert finders.find(f"img/themes/{theme.code}.svg"), theme.code
+        for preset in theme.palette_presets:
+            tokens = services.derive_tokens(preset)
+            for bg in (tokens["bg"], tokens["surface"]):
+                assert services.contrast(tokens["text"], bg) >= 4.5
+                assert services.contrast(tokens["accent-text"], bg) >= 4.5
 
 
-@pytest.mark.parametrize("code", ["signature", "code", "objectif", "prestige", "eclat", "saveur"])
+@pytest.mark.parametrize(
+    "code",
+    [
+        "signature",
+        "code",
+        "objectif",
+        "prestige",
+        "eclat",
+        "saveur",
+        "cobalt",
+        "index",
+        "obsidienne",
+        "botanique",
+        "braise",
+        "pellicule",
+    ],
+)
 def test_small_accent_text_is_aa(code):
     tokens = services.derive_tokens(Theme.objects.get(code=code).palette)
     for bg in (tokens["bg"], tokens["surface"]):

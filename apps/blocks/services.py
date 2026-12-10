@@ -35,7 +35,7 @@ from .registry import (
     image_slots,
 )
 
-CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f​-‏‪-‮⁦-⁩]")
+CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
 YOUTUBE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 VIMEO_ID_RE = re.compile(r"^\d{6,12}$")
 
@@ -297,3 +297,115 @@ def moderate(block: PageBlock, *, hidden: bool, note: str = "", actor=None) -> N
 
     PageBlock.objects.filter(pk=block.pk).update(moderated=hidden, moderation_note=note[:200] if hidden else "")
     audit(actor, "block.moderate" if hidden else "block.unmoderate", f"profile:{block.profile_id}", block=block.pk)
+
+
+def _supports_manifest(block_type: BlockType) -> bool:
+    """Only blocks without binary uploads can be represented inside a JSON theme manifest."""
+    if block_type.image_required or block_type.images:
+        return False
+    return not (block_type.items and block_type.items.images)
+
+
+def clean_manifest_block(raw: object) -> dict:
+    """Validate one starter-block dictionary from a declarative theme manifest (no HTML/JS/files)."""
+    if not isinstance(raw, dict):
+        raise ValidationError(_("Format de bloc invalide dans le modèle."))
+    if set(raw) - {"kind", "data", "style"}:
+        raise ValidationError(_("Clés inconnues dans un bloc du modèle."))
+    kind = raw.get("kind")
+    block_type = BLOCK_TYPES.get(kind)
+    if block_type is None or not _supports_manifest(block_type):
+        raise ValidationError(_("Type de bloc non autorisé dans un modèle importable."))
+    raw_data = raw.get("data")
+    if not isinstance(raw_data, dict):
+        raise ValidationError(_("Données de bloc invalides dans le modèle."))
+    data: dict = {}
+    for spec in block_type.fields:
+        raw_val = raw_data.get(spec.name, "")
+        if spec.kind == "video" and isinstance(raw_val, dict):
+            raw_val = raw_val.get("url", "")
+        if not isinstance(raw_val, str):
+            raise ValidationError(_("Valeur de champ invalide dans le bloc."))
+        value = _clean_field(spec, raw_val)
+        if spec.required and not value:
+            raise ValidationError(_("Un bloc du modèle a un champ obligatoire vide."))
+        data[spec.name] = value
+    if block_type.kind == "banner" and data.get("button_action", "whatsapp") == "link" and not data.get("button_url"):
+        raise ValidationError(_("Un bloc bannière avec lien doit indiquer une adresse https://."))
+    if block_type.items:
+        raw_items = raw_data.get("items")
+        if not isinstance(raw_items, list) or len(raw_items) > block_type.items.max_items:
+            raise ValidationError(_("Liste d'éléments invalide dans un bloc du modèle."))
+        items = []
+        for idx, raw_item in enumerate(raw_items):
+            if not isinstance(raw_item, dict):
+                raise ValidationError(_("Élément de bloc invalide dans le modèle."))
+            row = {}
+            for spec in block_type.items.fields:
+                raw_val = raw_item.get(spec.name, "")
+                if not isinstance(raw_val, str):
+                    raise ValidationError(_("Valeur de champ invalide dans un élément de bloc."))
+                value = _clean_field(spec, raw_val)
+                if spec.required and not value:
+                    raise ValidationError(_("Un élément d'un bloc du modèle est incomplet."))
+                row[spec.name] = value
+            row["_slot"] = idx
+            items.append(row)
+        if not items:
+            raise ValidationError(_("Un bloc avec liste doit contenir au moins un élément."))
+        data["items"] = items
+    raw_style = raw.get("style")
+    if raw_style is None:
+        raw_style = {}
+    if not isinstance(raw_style, dict):
+        raise ValidationError(_("Style de bloc invalide dans le modèle."))
+    style = {}
+    for key, choices in STYLE_CHOICES.items():
+        if key == "align" and not block_type.alignable:
+            continue
+        value = raw_style.get(key, STYLE_DEFAULTS[key])
+        style[key] = value if value in [code for code, _label in choices] else STYLE_DEFAULTS[key]
+    return {"kind": kind, "data": data, "style": style}
+
+
+def export_manifest_blocks(profile: Profile) -> list[dict]:
+    """Export non-moderated, image-free blocks of `profile` for a `modulis-theme/v1` manifest."""
+    exported = []
+    blocks = PageBlock.objects.filter(profile=profile, moderated=False).order_by("pk")
+    for block in blocks:
+        block_type = block.block_type
+        if block_type is None or not _supports_manifest(block_type) or not is_renderable(block):
+            continue
+        data = dict(block.data or {})
+        if "items" in data and isinstance(data["items"], list):
+            data["items"] = [{k: v for k, v in row.items() if not k.startswith("_")} for row in data["items"]]
+        if block.kind == "video" and isinstance(data.get("url"), dict):
+            data["url"] = data["url"].get("url", "")
+        exported.append({"kind": block.kind, "style": dict(block.style or {}), "data": data})
+    return exported
+
+
+@transaction.atomic
+def create_blocks_from_manifest(profile: Profile, specs: list[dict]) -> list[PageBlock]:
+    """Create starter blocks validated by `clean_manifest_block` up to `MAX_BLOCKS`."""
+    from apps.themes import services as themes
+
+    if not specs:
+        return []
+    _lock_profile(profile)
+    existing_count = PageBlock.objects.filter(profile=profile).count()
+    room = max(0, MAX_BLOCKS - existing_count)
+    created: list[PageBlock] = []
+    for spec in specs[:room]:
+        clean = clean_manifest_block(spec)
+        block = PageBlock.objects.create(
+            profile=profile,
+            kind=clean["kind"],
+            data=clean["data"],
+            style=clean["style"],
+        )
+        themes.insert_block_section(profile, block.key)
+        created.append(block)
+    if created:
+        refresh_seo_state(profile)
+    return created

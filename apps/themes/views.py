@@ -6,30 +6,32 @@ no profile id ever travels in a URL, so there is nothing to tamper with (no IDOR
 
 from __future__ import annotations
 
+import json
+import re
 from urllib.parse import quote
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 from django_ratelimit.decorators import ratelimit
 
+from apps.core import csp
 from apps.dashboard.views.common import dash_render, profile_required
 from apps.public.http import set_private_no_store
 from apps.public.views import render_profile_page, theme_css_response
 
-from . import forms, services
-from .models import Theme
+from . import forms, manifest, services
+from .models import Theme, UserTemplate
 
 FRAME_SELF = {"frame-src": ["'self'"]}  # dashboard pages that embed the preview iframe
 
 
 def _embeds_preview(response):
-    response._csp_update = FRAME_SELF
-    return response
+    return csp.allow(response, FRAME_SELF)
 
 
 def _frameable(response):
@@ -92,6 +94,7 @@ def gallery(request):
         "live": live,
         "has_premium": premium,
         "has_draft": bool(draft_code),
+        "custom_count": UserTemplate.objects.filter(owner=request.user).count(),
     }
     return dash_render(request, "themes/gallery.html", context)
 
@@ -196,6 +199,11 @@ def customize(request):
         "fonts": [(code, str(f["label"])) for code, f in services.FONT_PAIRS.items()],
         "corners": [(code, str(c["label"])) for code, c in services.CORNERS.items()],
         "layouts": Theme.Layout.choices,
+        "style_options": services.clean_style_options(draft.get("style_options")),
+        "style_option_groups": [
+            (key, str(services.STYLE_OPTION_LABELS[key]), [(code, str(lbl)) for code, lbl in choices])
+            for key, choices in services.STYLE_OPTIONS.items()
+        ],
         "sections": [
             {
                 "key": s["key"],
@@ -303,4 +311,153 @@ def published_status(request):
     profile = request.profile
     profile.refresh_from_db()
     response = dash_render(request, "themes/partials/status.html", _status_context(profile))
+    return set_private_no_store(response)
+
+
+# --- user templates (save, import, export, share) ----------------------------------------------
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@profile_required
+def my_templates(request):
+    profile = request.profile
+    enabled = services.themes_enabled()
+    form = forms.SaveUserTemplateForm(request.POST or None)
+    if request.method == "POST":
+        if not enabled:
+            return _back_to_gallery(request, _("Le choix des modèles est momentanément indisponible."))
+        if form.is_valid():
+            cd = form.cleaned_data
+            try:
+                tpl = manifest.save_user_template(
+                    request.user,
+                    profile,
+                    name=cd["name"],
+                    description=cd["description"],
+                    source=cd["source"],
+                    include_blocks=cd["include_blocks"],
+                    is_shared=cd["is_shared"],
+                )
+            except (ValidationError, services.ThemeError) as exc:
+                msg = exc.messages[0] if isinstance(exc, ValidationError) else str(exc)
+                form.add_error(None, msg)
+            else:
+                messages.success(
+                    request,
+                    _("Modèle « %(name)s » enregistré (code : %(code)s).") % {"name": tpl.name, "code": tpl.share_code},
+                )
+                return redirect("themes:my_templates")
+    templates = list(UserTemplate.objects.filter(owner=request.user))
+    pt = services.settings_for(profile)
+    context = {
+        "enabled": enabled,
+        "form": form,
+        "templates": templates,
+        "max_templates": manifest.MAX_USER_TEMPLATES,
+        "has_draft": bool(pt and pt.draft),
+    }
+    return dash_render(request, "themes/my_templates.html", context, status=400 if form.errors else 200)
+
+
+@require_POST
+@profile_required
+def use_my_template(request, pk: int):
+    apply_blocks = request.POST.get("apply_blocks") == "1"
+    try:
+        manifest.use_user_template(request.profile, pk, apply_blocks=apply_blocks)
+    except (ValidationError, services.ThemeError) as exc:
+        msg = exc.messages[0] if isinstance(exc, ValidationError) else str(exc)
+        messages.error(request, msg)
+        return redirect("themes:my_templates")
+    messages.success(request, _("Modèle chargé en brouillon : vérifie l'aperçu puis publie."))
+    return redirect("themes:customize")
+
+
+@require_POST
+@profile_required
+def toggle_my_template_share(request, pk: int):
+    tpl = manifest.toggle_template_share(request.user, pk)
+    if tpl is None:
+        raise Http404
+    if tpl.is_shared:
+        messages.success(request, _("Partage activé : code %(code)s.") % {"code": tpl.share_code})
+    else:
+        messages.info(request, _("Partage désactivé pour « %(name)s ».") % {"name": tpl.name})
+    return redirect("themes:my_templates")
+
+
+@require_POST
+@profile_required
+def delete_my_template(request, pk: int):
+    if not manifest.delete_user_template(request.user, pk):
+        raise Http404
+    messages.info(request, _("Modèle personnalisé supprimé."))
+    return redirect("themes:my_templates")
+
+
+IMPORT_RATE = "30/h"
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@profile_required
+@ratelimit(key="user", rate=IMPORT_RATE, method="POST", block=False, group="themes.import")
+def import_template(request):
+    profile = request.profile
+    if not services.themes_enabled():
+        return _back_to_gallery(request, _("Le choix des modèles est momentanément indisponible."))
+    form = forms.ImportManifestForm(request.POST or None, request.FILES or None)
+    if request.method == "POST":
+        if getattr(request, "limited", False):
+            form.add_error(None, _("Trop d'imports effectués récemment. Réessaie un peu plus tard."))
+        elif form.is_valid():
+            cd = form.cleaned_data
+            try:
+                if cd.get("share_code"):
+                    _pt, tpl = manifest.import_by_share_code(profile, cd["share_code"], apply_blocks=cd["apply_blocks"])
+                    messages.success(
+                        request,
+                        _("Modèle « %(name)s » importé en brouillon : vérifie l'aperçu avant de publier.")
+                        % {"name": tpl.name},
+                    )
+                else:
+                    raw = cd["raw_bytes"] if "raw_bytes" in cd else cd["manifest_json"]
+                    _pt, saved = manifest.import_user_template(
+                        profile, raw, save_copy=cd["save_copy"], apply_blocks=cd["apply_blocks"]
+                    )
+                    if saved:
+                        messages.success(
+                            request,
+                            _("Modèle « %(name)s » importé en brouillon et ajouté à « Mes modèles ».")
+                            % {"name": saved.name},
+                        )
+                    else:
+                        messages.success(
+                            request,
+                            _("Modèle importé en brouillon : vérifie l'aperçu avant de publier."),
+                        )
+            except (ValidationError, services.ThemeError) as exc:
+                msg = exc.messages[0] if isinstance(exc, ValidationError) else str(exc)
+                form.add_error(None, msg)
+            else:
+                return redirect("themes:customize")
+    return dash_render(
+        request,
+        "themes/import_template.html",
+        {"form": form, "schema_version": manifest.SCHEMA_VERSION, "max_kb": manifest.MAX_MANIFEST_BYTES // 1024},
+        status=400 if form.errors else 200,
+    )
+
+
+@require_safe
+@profile_required
+def export_template(request):
+    profile = request.profile
+    source = "draft" if request.GET.get("source") == "draft" else "live"
+    include_blocks = request.GET.get("blocks") != "0"
+    payload = manifest.export_manifest(profile, source=source, include_blocks=include_blocks)
+    safe_slug = re.sub(r"[^a-z0-9-]+", "-", profile.slug.lower()).strip("-") or "profil"
+    body = json.dumps(payload, ensure_ascii=False, indent=2)
+    response = HttpResponse(body, content_type="application/json; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="modulis-theme-{safe_slug}.json"'
+    response["X-Robots-Tag"] = "noindex, nofollow"
     return set_private_no_store(response)

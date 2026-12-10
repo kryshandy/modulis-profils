@@ -1,0 +1,91 @@
+{% extends "dashboard_base.html" %}
+{% load i18n static dashboard_tags %}
+{% block page_title %}{% translate "Mes modèles personnalisés" %}{% endblock %}
+{% block dash_head %}<link rel="stylesheet" href="{% static 'css/themes/dashboard.css' %}">{% endblock %}
+{% block dash_content %}
+<div class="tm">
+  <a class="btn btn--link tm-back" href="{% url 'themes:gallery' %}">{% icon "left" %}<span>{% translate "Tous les modèles" %}</span></a>
+  <header class="tm-head">
+    <p class="tm-kicker">{% icon "palette" %}<span>{% translate "Bibliothèque personnelle" %}</span></p>
+    <h1 class="h1">{% translate "Mes modèles personnalisés" %}</h1>
+    <p class="lead">{% translate "Enregistre ton style actuel pour le réutiliser, l'exporter en JSON ou le partager via un code." %}</p>
+  </header>
+
+  <div class="tm-toolbar">
+    <a class="btn btn--primary btn--small" href="{% url 'themes:import_template' %}">{% translate "Importer un modèle (.json ou code)" %}</a>
+    <a class="btn btn--ghost btn--small" href="{% url 'themes:export_template' %}?source={% if has_draft %}draft{% else %}live{% endif %}">{% translate "Exporter mon design actuel (.json)" %}</a>
+  </div>
+
+  {% if enabled %}
+  <section class="card tm-form-card" aria-labelledby="tm-save-title">
+    <h2 class="h3" id="tm-save-title">{% translate "Enregistrer le design actuel" %}</h2>
+    {% if form.non_field_errors %}
+    <div class="alert alert--error" role="alert">{% for err in form.non_field_errors %}<p>{{ err }}</p>{% endfor %}</div>
+    {% endif %}
+    <form class="tm-form" method="post" action="{% url 'themes:my_templates' %}" novalidate>
+      {% csrf_token %}
+      {% for field in form %}
+      <div class="form-field{% if field.errors %} has-error{% endif %}">
+        {% if field.field.widget.input_type == "checkbox" %}
+        <label class="tm-check">
+          {{ field }}
+          <span>{{ field.label }}</span>
+        </label>
+        {% else %}
+        <label class="form-field__label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% endif %}
+        {% for err in field.errors %}<p class="form-field__error">{{ err }}</p>{% endfor %}
+      </div>
+      {% endfor %}
+      <button class="btn btn--primary" type="submit">{% translate "Enregistrer dans mes modèles" %}</button>
+    </form>
+  </section>
+  {% endif %}
+
+  <section aria-labelledby="tm-list-title">
+    <h2 class="h3" id="tm-list-title">{% blocktranslate with count=templates|length max=max_templates %}Modèles enregistrés ({{ count }} / {{ max }}){% endblocktranslate %}</h2>
+    <ul class="tm-lib-grid">
+      {% for tpl in templates %}
+      <li class="tm-card tm-lib-card">
+        <div class="tm-card__body">
+          <div class="tm-card__badges">
+            <span class="tm-badge">{{ tpl.manifest.layout|default:"—" }}</span>
+            {% if tpl.is_shared %}<span class="tm-badge tm-badge--current">{% translate "Partagé" %}</span>{% else %}<span class="tm-badge tm-badge--cat">{% translate "Privé" %}</span>{% endif %}
+          </div>
+          <h3 class="tm-card__name">{{ tpl.name }}</h3>
+          {% if tpl.description %}<p class="tm-card__desc">{{ tpl.description }}</p>{% endif %}
+          <p class="small muted">{% translate "Code :" %} <code class="tm-code">{{ tpl.share_code }}</code></p>
+          {% if tpl.manifest.starter_blocks %}
+          <p class="small muted">{% blocktranslate count n=tpl.manifest.starter_blocks|length %}{{ n }} bloc de départ inclus{% plural %}{{ n }} blocs de départ inclus{% endblocktranslate %}</p>
+          {% endif %}
+          <div class="tm-card__actions">
+            <form method="post" action="{% url 'themes:use_my_template' tpl.pk %}">
+              {% csrf_token %}
+              <button class="btn btn--primary btn--small" type="submit">{% translate "Appliquer en brouillon" %}</button>
+            </form>
+            {% if tpl.manifest.starter_blocks %}
+            <form method="post" action="{% url 'themes:use_my_template' tpl.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="apply_blocks" value="1">
+              <button class="btn btn--ghost btn--small" type="submit">{% translate "Appliquer + blocs" %}</button>
+            </form>
+            {% endif %}
+            <form method="post" action="{% url 'themes:toggle_my_template_share' tpl.pk %}">
+              {% csrf_token %}
+              <button class="btn btn--ghost btn--small" type="submit">{% if tpl.is_shared %}{% translate "Rendre privé" %}{% else %}{% translate "Activer le partage" %}{% endif %}</button>
+            </form>
+            <form method="post" action="{% url 'themes:delete_my_template' tpl.pk %}">
+              {% csrf_token %}
+              <button class="btn btn--ghost btn--small" type="submit" data-confirm="{% translate 'Supprimer ce modèle personnalisé ?' %}">{% translate "Supprimer" %}</button>
+            </form>
+          </div>
+        </div>
+      </li>
+      {% empty %}
+      <li class="empty card">{% translate "Tu n'as encore aucun modèle enregistré. Personnalise un modèle puis enregistre-le ici." %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

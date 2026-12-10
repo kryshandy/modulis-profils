@@ -4,6 +4,7 @@ import re
 
 import pytest
 from django.test import override_settings
+from django.utils import timezone
 
 from apps.profiles.models import Profile
 from apps.seo.tests.utils import indexable_profile
@@ -87,7 +88,7 @@ def test_profile_sitemap_lists_only_indexable_profiles(client):
     assert response["X-Robots-Tag"].startswith("noindex")
     locs = re.findall(r"<loc>(.*?)</loc>", body)
     assert locs == [f"https://profils.test/{good.slug}"]
-    assert f"<lastmod>{good.content_updated_at.date().isoformat()}" in body
+    assert f"<lastmod>{timezone.localtime(good.content_updated_at).date().isoformat()}" in body
     assert thin.slug not in body
 
 

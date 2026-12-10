@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from . import services
+from django import forms
+from django.utils.translation import gettext_lazy as _
+
+from . import manifest, services
 from .models import Theme
 
 
@@ -36,6 +39,14 @@ def sections_from_post(post) -> list[dict]:
     return services.normalize_sections(sections)
 
 
+def style_options_from_post(post, current: dict | None = None) -> dict[str, str]:
+    base = services.clean_style_options(current)
+    raw = {}
+    for key in services.STYLE_OPTIONS:
+        raw[key] = post.get(f"opt_{key}") or base[key]
+    return services.clean_style_options(raw)
+
+
 def draft_from_post(post, theme: Theme, current: dict) -> dict:
     return {
         "palette": palette_from_post(post, theme, current.get("palette") or {}),
@@ -44,6 +55,7 @@ def draft_from_post(post, theme: Theme, current: dict) -> dict:
         "hero_variant": post.get("hero_variant") or current.get("hero_variant"),
         "cta_label": post.get("cta_label", current.get("cta_label", "")),
         "sections": sections_from_post(post),
+        "style_options": style_options_from_post(post, current.get("style_options")),
     }
 
 
@@ -53,3 +65,76 @@ def preset_index(theme: Theme, palette: dict) -> str:
         if services.clean_palette(preset) == services.clean_palette(palette):
             return str(index)
     return "custom"
+
+
+class SaveUserTemplateForm(forms.Form):
+    name = forms.CharField(
+        label=_("Nom du modèle"),
+        max_length=manifest.NAME_MAX,
+        widget=forms.TextInput(attrs={"placeholder": _("Ex. Mon style atelier")}),
+    )
+    description = forms.CharField(
+        label=_("Description (facultative)"),
+        max_length=manifest.DESCRIPTION_MAX,
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": _("Couleurs chaudes, grille carrée…")}),
+    )
+    source = forms.ChoiceField(
+        label=_("Source à enregistrer"),
+        choices=(("draft", _("Brouillon en cours")), ("live", _("Version actuellement en ligne"))),
+        initial="draft",
+    )
+    include_blocks = forms.BooleanField(
+        label=_("Inclure mes blocs texte / FAQ / étapes (sans photos)"),
+        required=False,
+    )
+    is_shared = forms.BooleanField(
+        label=_("Autoriser le partage via un code secret (MOD-…)"),
+        required=False,
+    )
+
+
+class ImportManifestForm(forms.Form):
+    share_code = forms.CharField(
+        label=_("Code de modèle partagé (MOD-XXXX-XXXX)"),
+        max_length=24,
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "MOD-ABCD-EFGH", "autocomplete": "off"}),
+    )
+    manifest_file = forms.FileField(
+        label=_("Fichier modèle (.json, 32 Ko max)"),
+        required=False,
+        widget=forms.ClearableFileInput(attrs={"accept": ".json,application/json"}),
+    )
+    manifest_json = forms.CharField(
+        label=_("Ou colle le code JSON du modèle"),
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 6, "placeholder": '{"schema": "modulis-theme/v1", …}'}),
+    )
+    save_copy = forms.BooleanField(
+        label=_("Enregistrer aussi ce modèle dans « Mes modèles »"),
+        required=False,
+        initial=True,
+    )
+    apply_blocks = forms.BooleanField(
+        label=_("Importer aussi les blocs de départ proposés (si présents)"),
+        required=False,
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        code = (cleaned.get("share_code") or "").strip()
+        file_obj = cleaned.get("manifest_file")
+        text = (cleaned.get("manifest_json") or "").strip()
+        sources = sum(bool(x) for x in (code, file_obj, text))
+        if sources == 0:
+            raise forms.ValidationError(
+                _("Indique un code de partage, choisis un fichier .json ou colle le contenu du modèle.")
+            )
+        if sources > 1:
+            raise forms.ValidationError(_("Choisis une seule méthode à la fois : code, fichier .json ou texte JSON."))
+        if file_obj is not None:
+            if file_obj.size > manifest.MAX_MANIFEST_BYTES:
+                raise forms.ValidationError(_("Le fichier est trop volumineux (32 Ko maximum)."))
+            cleaned["raw_bytes"] = file_obj.read(manifest.MAX_MANIFEST_BYTES + 1)
+        return cleaned

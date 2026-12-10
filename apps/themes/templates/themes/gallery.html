@@ -23,6 +23,8 @@
     <div class="tm-current__actions">
       {% if has_draft %}<a class="btn btn--primary btn--small" href="{% url 'themes:customize' %}">{% translate "Reprendre mon brouillon" %}</a>
       {% else %}<a class="btn btn--ghost btn--small" href="{% url 'themes:customize' %}">{% icon "edit" %}<span>{% translate "Personnaliser" %}</span></a>{% endif %}
+      <a class="btn btn--ghost btn--small" href="{% url 'themes:my_templates' %}">{% icon "blocks" %}<span>{% translate "Mes modèles" %}{% if custom_count %} ({{ custom_count }}){% endif %}</span></a>
+      <a class="btn btn--ghost btn--small" href="{% url 'themes:import_template' %}">{% icon "upload" %}<span>{% translate "Importer" %}</span></a>
     </div>
   </section>
 

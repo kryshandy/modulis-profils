@@ -17,5 +17,6 @@ Statuts : Proposée → Acceptée → (Remplacée par ADR-xxxx).
 | 0010 | Double authentification (TOTP) obligatoire pour l'équipe | Acceptée |
 | 0011 | Sauvegardes de la base et des médias hors Docker (dossier de l'hôte, chiffrement, hors site, test de restauration) | Acceptée |
 | 0012 | Constructeur de page par blocs encadrés (`apps/blocks`) | Acceptée |
+| 0013 | Modèles déclaratifs (`modulis-theme/v1`), options de style et directions artistiques (`canvas` / `swiss`) | Acceptée |
 
 Elles passent à « Acceptée » quand vous validez le plan.

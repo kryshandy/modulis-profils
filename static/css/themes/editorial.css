@@ -42,6 +42,13 @@
 .t--editorial .t-cta__deco { border-radius: 999px 999px 0 0; width: 6rem; height: 9rem; right: 2.5rem; top: -3rem; aspect-ratio: auto; }
 .t--editorial .t-cta__deco::after { display: none; }
 
+/* Narrow phones: the price drops under the title so long words never spill out of a 6rem column. */
+@media (max-width: 29.99rem) {
+  .t--editorial .t-service { grid-template-columns: 2.5rem minmax(0, 1fr); }
+  .t--editorial .t-price { grid-row: 2; grid-column: 2; }
+  .t--editorial .t-service__title::after { display: none; }
+}
+
 @media (min-width: 48rem) {
   .t--editorial .t-hero__grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: end; }
   .t-hero__portrait { justify-self: end; width: min(calc(100% - 26px), 25rem); }

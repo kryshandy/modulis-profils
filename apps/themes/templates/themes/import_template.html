@@ -1,0 +1,42 @@
+{% extends "dashboard_base.html" %}
+{% load i18n static dashboard_tags %}
+{% block page_title %}{% translate "Importer un modèle" %}{% endblock %}
+{% block dash_head %}<link rel="stylesheet" href="{% static 'css/themes/dashboard.css' %}">{% endblock %}
+{% block dash_content %}
+<div class="tm">
+  <a class="btn btn--link tm-back" href="{% url 'themes:my_templates' %}">{% icon "left" %}<span>{% translate "Mes modèles" %}</span></a>
+  <header class="tm-head">
+    <p class="tm-kicker">{% icon "palette" %}<span>{{ schema_version }}</span></p>
+    <h1 class="h1">{% translate "Importer un modèle" %}</h1>
+    <p class="lead">{% translate "Charge un modèle par code de partage, fichier .json ou texte JSON. Il est placé en brouillon avec contraste WCAG AA garanti et sans rien publier avant ton accord." %}</p>
+  </header>
+
+  <section class="card tm-form-card">
+    {% if form.non_field_errors %}
+    <div class="alert alert--error" role="alert">{% for err in form.non_field_errors %}<p>{{ err }}</p>{% endfor %}</div>
+    {% endif %}
+    <form class="tm-form" method="post" action="{% url 'themes:import_template' %}" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+      {% for field in form %}
+      <div class="form-field{% if field.errors %} has-error{% endif %}">
+        {% if field.field.widget.input_type == "checkbox" %}
+        <label class="tm-check">
+          {{ field }}
+          <span>{{ field.label }}</span>
+        </label>
+        {% else %}
+        <label class="form-field__label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% endif %}
+        {% for err in field.errors %}<p class="form-field__error">{{ err }}</p>{% endfor %}
+      </div>
+      {% endfor %}
+      <p class="small muted">{% blocktranslate with max=max_kb %}Format {{ schema_version }} uniquement ({{ max }} Ko max). Tout script, style libre ou HTML est automatiquement rejeté.{% endblocktranslate %}</p>
+      <div class="tm-toolbar">
+        <button class="btn btn--primary btn--lg" type="submit">{% translate "Importer et prévisualiser" %}</button>
+        <a class="btn btn--ghost" href="{% url 'themes:gallery' %}">{% translate "Retour aux modèles" %}</a>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

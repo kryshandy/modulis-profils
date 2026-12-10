@@ -99,6 +99,25 @@
       </fieldset>
 
       <fieldset class="tm-field card">
+        <legend class="tm-field__title">{% translate "Options de style" %}</legend>
+        <div class="tm-style-groups">
+          {% for opt_key, opt_label, opt_choices in style_option_groups %}
+          <div class="tm-style-group">
+            <p class="form-field__label">{{ opt_label }}</p>
+            <div class="tm-options tm-options--row">
+              {% for code, label in opt_choices %}
+              <label class="tm-option">
+                <input type="radio" name="opt_{{ opt_key }}" value="{{ code }}"{% if opt_key == "density" and style_options.density == code or opt_key == "service_card" and style_options.service_card == code or opt_key == "gallery_grid" and style_options.gallery_grid == code %} checked{% endif %}>
+                <span class="tm-option__box"><span>{{ label }}</span></span>
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <fieldset class="tm-field card">
         <legend class="tm-field__title">{% translate "Bouton principal" %}</legend>
         <label class="form-field">
           <span class="form-field__label">{% translate "Texte du bouton WhatsApp" %}</span>
@@ -131,6 +150,8 @@
 
       <div class="tm-editor__actions">
         <p class="tm-save-state small muted" data-save-state role="status" aria-live="polite"></p>
+        <a class="btn btn--ghost btn--small" href="{% url 'themes:my_templates' %}">{% translate "Sauvegarder / Mes modèles" %}</a>
+        <a class="btn btn--ghost btn--small" href="{% url 'themes:export_template' %}?source=draft">{% translate "Exporter (.json)" %}</a>
         <button class="btn btn--ghost" type="submit" data-save-button>{% translate "Enregistrer le brouillon" %}</button>
         <button class="btn btn--primary btn--lg" type="submit" name="next" value="publish">{% translate "Valider et publier" %}{% icon "right" %}</button>
       </div>
