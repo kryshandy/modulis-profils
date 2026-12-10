@@ -8,6 +8,10 @@ are added on the few responses that need them, never site-wide:
 
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
+from django.conf import settings
+
 TURNSTILE = {
     "script-src": ["https://challenges.cloudflare.com"],
     "frame-src": ["https://challenges.cloudflare.com"],
@@ -20,15 +24,38 @@ FIREBASE = {
         "https://securetoken.googleapis.com",
         "https://www.googleapis.com",
     ],
-    "frame-src": ["https://www.google.com", "https://*.firebaseapp.com"],
+    "frame-src": ["https://www.google.com"],
 }
+
+
+def _firebase_auth_origin() -> str:
+    """Origin for settings.FIREBASE_WEB_AUTH_DOMAIN, or '' when unset/invalid."""
+    raw = (getattr(settings, "FIREBASE_WEB_AUTH_DOMAIN", "") or "").strip()
+    if not raw or any(ch.isspace() for ch in raw):
+        return ""
+    candidate = raw if "://" in raw else f"https://{raw}"
+    parts = urlsplit(candidate)
+    if parts.scheme != "https" or not parts.netloc or not parts.hostname:
+        return ""
+    return f"https://{parts.netloc}"
+
+
+def firebase_policy() -> dict[str, list[str]]:
+    """Build Firebase CSP additions scoped to the configured authDomain (no wildcard *.firebaseapp.com)."""
+    policy = {directive: list(sources) for directive, sources in FIREBASE.items()}
+    origin = _firebase_auth_origin()
+    if origin:
+        policy["connect-src"].append(origin)
+        policy["frame-src"].append(origin)
+    return policy
 
 
 def allow(response, *policies: dict):
     """Add the sources of `policies` to this response's CSP (merged with any earlier addition)."""
     update = {key: list(values) for key, values in (getattr(response, "_csp_update", None) or {}).items()}
     for policy in policies:
-        for directive, sources in policy.items():
+        resolved = firebase_policy() if policy is FIREBASE else policy
+        for directive, sources in resolved.items():
             current = update.setdefault(directive, [])
             current.extend(s for s in sources if s not in current)
     response._csp_update = update

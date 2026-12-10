@@ -34,8 +34,18 @@ class ProfileServiceInline(admin.TabularInline):
     extra = 0
 
 
+class ProfileLinkAdminForm(forms.ModelForm):
+    class Meta:
+        model = ProfileLink
+        fields = ("kind", "url", "order")
+
+    def clean_url(self):
+        return services.clean_https_url(self.cleaned_data.get("url"), max_length=300)
+
+
 class ProfileLinkInline(admin.TabularInline):
     model = ProfileLink
+    form = ProfileLinkAdminForm
     extra = 0
 
 
@@ -135,6 +145,9 @@ class ProfileAdminForm(forms.ModelForm):
 
     def clean_opening_hours(self):
         return services.normalize_opening_hours(self.cleaned_data.get("opening_hours"))
+
+    def clean_maps_url(self):
+        return services.clean_https_url(self.cleaned_data.get("maps_url"), max_length=200, allow_empty=True)
 
 
 # --- Profile admin ---------------------------------------------------------------------------

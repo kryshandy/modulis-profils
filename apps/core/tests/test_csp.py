@@ -46,9 +46,33 @@ def test_firebase_verify_page_allows_google_hosts(client, settings):
     configure_firebase(settings)
     client.post(reverse("dashboard:login"), {"phone": "690 00 00 77", "channel": "firebase_sms"})
     policy = _policy(client.get(reverse("dashboard:verify")))
-    for source in ("https://www.gstatic.com", "https://identitytoolkit.googleapis.com", "https://*.firebaseapp.com"):
+    for source in (
+        "https://www.gstatic.com",
+        "https://identitytoolkit.googleapis.com",
+        f"https://{settings.FIREBASE_WEB_AUTH_DOMAIN}",
+    ):
         assert source in policy
+    assert "https://*.firebaseapp.com" not in policy
     assert "challenges.cloudflare.com" not in policy
+
+
+def test_firebase_csp_restricts_to_configured_auth_domain(settings):
+    settings.FIREBASE_WEB_AUTH_DOMAIN = "custom-auth.exemple.test"
+    response = type("R", (), {})()
+    csp.allow(response, csp.FIREBASE)
+    assert "https://custom-auth.exemple.test" in response._csp_update["frame-src"]
+    assert "https://custom-auth.exemple.test" in response._csp_update["connect-src"]
+    assert "https://*.firebaseapp.com" not in response._csp_update["frame-src"]
+
+
+def test_firebase_csp_falls_back_safely_when_unset(settings):
+    for bad in ("", "   ", "bad domain\r\n"):
+        settings.FIREBASE_WEB_AUTH_DOMAIN = bad
+        response = type("R", (), {})()
+        csp.allow(response, csp.FIREBASE)
+        assert "https://*.firebaseapp.com" not in response._csp_update["frame-src"]
+        assert response._csp_update["frame-src"] == ["https://www.google.com"]
+        assert "https://identitytoolkit.googleapis.com" in response._csp_update["connect-src"]
 
 
 def test_card_activation_otp_step_allows_firebase(client, settings, django_capture_on_commit_callbacks):
