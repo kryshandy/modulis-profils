@@ -187,7 +187,8 @@ def customize(request):
     sections = services.normalize_sections(draft.get("sections"))
     context = {
         "theme": theme,
-        "draft": draft,
+        # a theme's default button follows the pro's trade (see services.effective_cta)
+        "draft": {**draft, "cta_label": services.effective_cta(theme, draft.get("cta_label") or "", profile)},
         "error": error,
         "palette": palette,
         "palette_fields": [(key, palette[key]) for key in services.PALETTE_KEYS],
@@ -207,7 +208,7 @@ def customize(request):
         "sections": [
             {
                 "key": s["key"],
-                "label": services.section_label(s["key"], theme.category),
+                "label": services.section_label(s["key"], services.page_category(profile, theme)),
                 "visible": s["visible"],
                 "locked": s["key"] in services.LOCKED_SECTIONS,
                 "first": i == 0,

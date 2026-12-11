@@ -33,7 +33,7 @@ EMPTY_ROWS = 2  # blank rows offered under the filled items (up to the maximum)
 
 def outline_context(profile) -> dict:
     """Context of the "Blocs" tab: the page plan and the block library."""
-    category = themes.resolve(profile).theme.category
+    category = themes.page_category(profile, themes.resolve(profile).theme)
     blocks = {b.key: b for b in PageBlock.objects.filter(profile=profile).prefetch_related("images")}
     outline = themes.page_outline(profile)
     rows = []

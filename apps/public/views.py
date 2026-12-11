@@ -567,7 +567,7 @@ def font_stylesheet_url(theme: themes.ResolvedTheme | None = None) -> str:
 def _theme_context(profile: Profile, theme: themes.ResolvedTheme, stylesheet_url: str) -> dict:
     from apps.blocks.rendering import render_map
 
-    category = theme.theme.category
+    category = themes.page_category(profile, theme.theme)  # the trade's wording, whatever the art direction
     font_css = font_stylesheet_url(theme) if theme.uses_webfont else ""
     hours = _hours(profile)
     blocks = render_map(profile)
@@ -658,6 +658,18 @@ def _profile_context(
     cover = _cover_image(profile, theme.layout)
     if cover and theme.layout in COVER_REPLACES_PHOTO:
         photo = cover  # image-first layouts: the big frame shows the cover instead of the portrait
+    portrait_in_slab = False
+    if theme.layout == "cover_color" and cover is None and profile.photo:
+        # Signature without a cover: the portrait fills the colour slab (it used to sit in a small
+        # sticker under a giant monogram). One image only, so it is also the one preloaded (LCP).
+        display, sizes = COVER_SIZES["cover_color"]
+        # 800 px at most, like the other large-photo layouts (themes.PHOTO_DISPLAY)
+        photo = cover = responsive.responsive_image(profile.photo, display_width=display, max_width=800, sizes=sizes)
+        portrait_in_slab = True
+    # The hero's main image is the one preloaded (LCP): on Signature with a cover, the cover slab;
+    # the portrait then sits in the small sticker and loads at normal priority.
+    secondary_portrait = theme.layout == "cover_color" and cover is not None and not portrait_in_slab
+    hero_image = cover if secondary_portrait else photo
     # JSON-LD image: the real photo only (og.png is noindex), never a placeholder (audit #1)
     entity = jsonld.profile_entity(profile, image_url=profile.photo.url if profile.photo else "")
     graph = jsonld.page_graph(
@@ -688,6 +700,9 @@ def _profile_context(
         "gallery": _gallery(media, alt),
         "photo": photo,
         "cover": cover,
+        "portrait_in_slab": portrait_in_slab,
+        "hero_image": hero_image,
+        "photo_priority": "auto" if secondary_portrait else "high",
         "links": links,
         "phone": profile.phone_public,
         "whatsapp_url": f"https://wa.me/{whatsapp}" if whatsapp else "",

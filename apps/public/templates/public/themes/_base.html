@@ -10,7 +10,7 @@
   {% if font_css_url %}<link rel="stylesheet" href="{{ font_css_url }}">
   {% endif %}{% if page_blocks %}<link rel="stylesheet" href="{% static 'css/themes/blocks.css' %}">
   {% endif %}<link rel="stylesheet" href="{{ theme_css_url }}">{% endblock %}
-{% block head %}{% if photo %}<link rel="preload" as="image" {% preload_attrs photo %} fetchpriority="high">{% endif %}{% if preview %}
+{% block head %}{% if hero_image %}<link rel="preload" as="image" {% preload_attrs hero_image %} fetchpriority="high">{% endif %}{% if preview %}
   <base target="_blank">{% endif %}{% endblock %}
 {% block body_class %}t t--{{ theme.layout }} t-font--{{ theme.font_pair }} t-theme--{{ theme.theme.code }} {{ theme.body_classes }}{% if photo %} has-photo{% else %} no-photo{% endif %}{% endblock %}
 
@@ -29,7 +29,7 @@
 {% endblock %}
 
 {% block content %}
-{% if preview %}<p class="t-notice" role="status">{% translate "Aperçu privé : seul toi le vois. Rien n'est publié tant que tu n'as pas validé." %}</p>{% endif %}
+{% if preview %}<p class="t-notice" role="status">{% translate "Aperçu privé : toi seul le vois. Rien n'est publié tant que tu n'as pas validé." %}</p>{% endif %}
 {% if owner_private %}
 <p class="t-notice t-notice--warn" role="status">{% translate "Ta page est privée : toi seul la vois. Rends-la publique depuis ton espace pour que tes clients la trouvent." %}</p>
 {% endif %}

@@ -315,7 +315,8 @@ def test_customizer_saves_draft_without_touching_live_page(client, pro):
     assert response.status_code == 200 and response.json()["ok"]
     draft = ProfileTheme.objects.get(profile=pro).draft
     assert draft["palette"]["primary"] == "#123456"
-    assert draft["cta_label"] == "Demander un devis"
+    # equal to this plumber's default button: stored as "" so it keeps following the trade
+    assert draft["cta_label"] == ""
     assert [s["key"] for s in draft["sections"]][:3] == ["gallery", "about", "services"]
     visible = {s["key"]: s["visible"] for s in draft["sections"]}
     assert visible["about"] and visible["services"] and not visible["contact"]

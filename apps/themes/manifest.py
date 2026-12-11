@@ -219,7 +219,8 @@ def export_manifest(
         "layout": resolved.layout,
         "font_pair": resolved.font_pair,
         "corners": resolved.corners,
-        "cta_label": resolved.cta_label,
+        # only a button the pro wrote; a default one would wrongly read as a choice on another trade's page
+        "cta_label": "" if resolved.cta_label == services.default_cta(resolved.theme, profile) else resolved.cta_label,
         "palette": services.clean_palette(resolved.palette),
         "style_options": services.clean_style_options(resolved.style_options),
         "sections": services.normalize_sections(sections),

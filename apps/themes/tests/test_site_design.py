@@ -159,7 +159,9 @@ def test_every_layout_renders_with_and_without_photo(client, layout, photo):
     assert response.status_code == 200
     assert f"t--{layout}" in html and ("has-photo" if photo else "no-photo") in html
     assert html.count("<h1") == 1
-    assert ('<img class="profile-head__photo"' in html) is photo
+    # Signature without a cover shows the portrait in its colour slab, not in the small sticker
+    portrait = 'class="t-sig__img"' if layout == "cover_color" else '<img class="profile-head__photo"'
+    assert (portrait in html) is photo
     if not photo:  # a designed composition, never an empty box
         assert any(art in html for art in ('class="t-art"', "t-sig__slab", "t-card__initials"))
         assert f">{initials(profile.display_name)}<" in html

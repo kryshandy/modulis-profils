@@ -15,6 +15,9 @@
 .t-sig__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .t-sig__mono { position: absolute; right: 7%; bottom: 6%; font: 800 clamp(5.5rem, 24vw, 12rem)/.8 var(--f-head); letter-spacing: -.06em; font-variation-settings: "wdth" 125; opacity: .96; }
 .t-sig__sun { right: -5%; top: -5%; width: 38%; aspect-ratio: 1; border-radius: 50%; background: var(--c-accent); }
+/* The portrait fills the slab: a smaller sun pushed out of the corner never covers a face */
+.t-sig--portrait .t-sig__sun { right: -8%; top: -8%; width: 22%; }
+.t-sig--portrait .t-sig__img { object-position: 50% 30%; }
 .t-sig__ring { left: 2%; top: 18%; width: 30%; aspect-ratio: 1; border-radius: 50%; border: 1.5px solid var(--c-text); }
 .t-sig__dots { left: 0; top: 0; width: 26%; aspect-ratio: 1; opacity: .5; background: radial-gradient(var(--c-text) 1.4px, transparent 1.8px) 0 0 / 14px 14px; }
 .t-sig__sticker { left: 0; bottom: 0; display: grid !important; place-items: center; width: clamp(9rem, 38%, 12rem); aspect-ratio: 1; border-radius: 50%; background: var(--c-bg); box-shadow: 0 0 0 1px var(--c-line), 0 30px 50px -30px rgb(0 0 0 / .5); }

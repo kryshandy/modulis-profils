@@ -9,9 +9,10 @@
       <div class="t-card__mono">{% if photo %}{% include "public/themes/_photo.html" %}{% else %}<span class="t-card__initials" aria-hidden="true">{{ initials }}</span>{% endif %}</div>
       {% include "public/themes/_identity.html" %}
       <span class="t-card__rule" aria-hidden="true"></span>
-      {% include "public/themes/_kicker.html" %}
     </div>
+    {# the buttons come right under the card, before the status chips: first screen on a phone #}
     {% include "public/themes/_actions.html" %}
+    {% include "public/themes/_kicker.html" %}
   </div>
 </header>
 {% endblock %}

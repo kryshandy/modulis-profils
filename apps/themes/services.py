@@ -116,6 +116,86 @@ def section_label(key: str, category: str = "") -> str:
     return str(CATEGORY_LABELS.get(category, {}).get(key) or SECTION_LABELS[key])
 
 
+# --- page family: the pro's trade, not the theme, decides headings and the default button ----------
+# A theme is an art direction: a plumber may pick the restaurant look without his page saying
+# "La carte" or "Réserver une table". Keys are Trade.slug (apps.core.seed); a trade missing here
+# (added later in the admin) gets the neutral wording of the "universel" family.
+UNIVERSAL_CATEGORY = "universel"
+TRADE_CATEGORIES = {
+    **dict.fromkeys(
+        (
+            "plombier",
+            "electricien",
+            "macon",
+            "carreleur",
+            "menuisier",
+            "peintre",
+            "couvreur",
+            "serrurier",
+            "soudeur",
+            "frigoriste",
+            "mecanicien",
+            "reparateur-telephone",
+        ),
+        "artisan_btp",
+    ),
+    "couturier": "mode",
+    "coiffeur": "beaute",
+    "estheticien": "beaute",
+    **dict.fromkeys(("restaurateur", "traiteur", "boulanger"), "restauration"),
+    "commercant": "commerce",
+    "agent-immobilier": UNIVERSAL_CATEGORY,  # no family fits (not a shop, not legal advice): neutral wording
+    "photographe": "evenementiel_photo",
+    **dict.fromkeys(("developpeur", "graphiste", "community-manager", "architecte", "traducteur"), "tech_freelance"),
+    **dict.fromkeys(("consultant", "comptable", "avocat"), "conseil_juridique"),
+    "repetiteur": "education",
+    **dict.fromkeys(("medecin", "dentiste"), "sante"),
+}
+# Default main button per family (the visitor's words: never "ton"/"tu").
+CATEGORY_CTA = {
+    "artisan_btp": gettext_lazy("Demander un devis"),
+    "beaute": gettext_lazy("Prendre rendez-vous"),
+    "restauration": gettext_lazy("Commander ou réserver"),
+    "mode": gettext_lazy("Commander sur mesure"),
+    "tech_freelance": gettext_lazy("Discuter de mon projet"),
+    "sante": gettext_lazy("Prendre rendez-vous"),
+    "conseil_juridique": gettext_lazy("Demander une consultation"),
+    "commerce": gettext_lazy("Commander sur WhatsApp"),
+    "evenementiel_photo": gettext_lazy("Réserver une date"),
+    "education": gettext_lazy("Réserver un cours"),
+    UNIVERSAL_CATEGORY: gettext_lazy("Prendre contact"),
+}
+
+
+def page_category(profile: Profile | None, theme: Theme) -> str:
+    """Family whose wording the page uses: the pro's trade; the theme's own family only without a trade."""
+    trade = getattr(profile, "trade", None) if profile is not None else None
+    if trade is None:
+        return theme.category
+    return TRADE_CATEGORIES.get(trade.slug, UNIVERSAL_CATEGORY)
+
+
+def default_cta(theme: Theme, profile: Profile | None = None) -> str:
+    """The button a page gets when the pro has not written their own.
+
+    A theme keeps its own button for its trade family, and always when it is a universal theme: its
+    neutral wording ("Écrire sur WhatsApp", "Prendre contact"…) is never wrong for any trade.
+    """
+    category = page_category(profile, theme)
+    if theme.cta_label and theme.category in (category, UNIVERSAL_CATEGORY):
+        return theme.cta_label
+    return str(CATEGORY_CTA.get(category, CATEGORY_CTA[UNIVERSAL_CATEGORY]))
+
+
+def effective_cta(theme: Theme, label: str, profile: Profile | None) -> str:
+    """A label equal to the theme's default was never chosen by the pro (it is copied with the theme):
+    it follows the trade like any default. A label of the pro's own is kept as is."""
+    label = (label or "").strip()
+    if label and label != theme.cta_label:
+        return label
+    return default_cta(theme, profile) if profile is not None else (label or theme.cta_label or "")
+
+
 BLOCK_KEY_RE = re.compile(r"^b[1-9]\d{0,9}$")  # page builder blocks (apps.blocks): "b<id>"
 
 
@@ -255,7 +335,7 @@ CORNERS = {
 # more than the slot needs; Signature keeps a 160 px portrait (a sticker in its composition).
 PHOTO_DISPLAY = {
     "cover_color": (160, 400, "160px"),
-    "card": (176, 400, "176px"),
+    "card": (136, 400, "(min-width: 48rem) 8.5rem, 4.75rem"),  # card.css: 4.75rem on phones, ≤ 8.5rem
     "split_photo": (520, 800, "(min-width: 64rem) 40vw, 100vw"),
     "editorial": (420, 800, "(min-width: 64rem) 26rem, 80vw"),
     "magazine": (560, 800, "(min-width: 64rem) 36rem, 100vw"),
@@ -492,7 +572,7 @@ class ResolvedTheme:
         return [s["key"] for s in self.sections if s["visible"]]
 
 
-def _resolved(theme: Theme, data: dict, *, version_seed: str = "") -> ResolvedTheme:
+def _resolved(theme: Theme, data: dict, *, version_seed: str = "", profile: Profile | None = None) -> ResolvedTheme:
     data = data or {}
     font = data.get("font_pair") or theme.font_pair
     corners = data.get("corners") or theme.corners
@@ -504,20 +584,22 @@ def _resolved(theme: Theme, data: dict, *, version_seed: str = "") -> ResolvedTh
         font_pair=font if font in FONT_PAIRS else "system",
         corners=corners if corners in CORNERS else "rounded",
         sections=normalize_sections(data.get("sections") or theme.sections),
-        cta_label=(data.get("cta_label") or theme.cta_label or "")[:CTA_MAX],
+        cta_label=effective_cta(theme, data.get("cta_label") or "", profile)[:CTA_MAX],
         style_options=clean_style_options(data.get("style_options")),
         version_seed=version_seed,
     )
 
 
-def theme_defaults(theme: Theme) -> dict:
+def theme_defaults(theme: Theme, profile: Profile | None = None) -> dict:
     return {
         "theme": theme.code,
         "palette": clean_palette(theme.palette),
         "font_pair": theme.font_pair if theme.font_pair in FONT_PAIRS else "system",
         "corners": theme.corners if theme.corners in CORNERS else "rounded",
         "hero_variant": theme.layout,
-        "cta_label": theme.cta_label,
+        # "" = "the default button", resolved at display time by effective_cta (follows the trade):
+        # a pro who never touches the field never stores a label that would freeze it
+        "cta_label": "",
         "sections": normalize_sections(theme.sections),
         "style_options": dict(STYLE_DEFAULTS),
     }
@@ -556,18 +638,18 @@ def resolve(profile: Profile, source="live") -> ResolvedTheme:
 def _resolve_settings(profile: Profile, source="live") -> ResolvedTheme:
     """Settings a page renders with: the live ones, the draft (preview) or a theme's defaults."""
     if isinstance(source, Theme):
-        return _resolved(source, theme_defaults(source), version_seed="preview")
+        return _resolved(source, theme_defaults(source, profile), version_seed="preview", profile=profile)
     pt = settings_for(profile)
     if pt is None:
         theme = default_theme()
-        data = theme_defaults(theme)
+        data = theme_defaults(theme, profile)
         if theme.code == DEFAULT_THEME_CODE and is_hex(profile.cover_color):
             data["palette"] = {**data["palette"], "primary": profile.cover_color}  # colour chosen at onboarding
-        return _resolved(theme, data)
+        return _resolved(theme, data, profile=profile)
     if source == "draft" and pt.draft:
         theme = get_theme(pt.draft.get("theme")) or pt.theme
-        return _resolved(theme, pt.draft, version_seed="draft")
-    return _resolved(pt.theme, live_data(pt), version_seed=str(pt.published_version))
+        return _resolved(theme, pt.draft, version_seed="draft", profile=profile)
+    return _resolved(pt.theme, live_data(pt), version_seed=str(pt.published_version), profile=profile)
 
 
 # --- entitlements & gallery -----------------------------------------------------------------
@@ -625,7 +707,7 @@ def _get_or_create_settings(profile: Profile) -> ProfileTheme:
     theme = default_theme()
     if theme.pk is None:
         raise ThemeError(_("Les modèles ne sont pas encore installés."))
-    data = theme_defaults(theme)
+    data = theme_defaults(theme, profile)
     if is_hex(profile.cover_color):
         data["palette"]["primary"] = profile.cover_color.upper()
     return ProfileTheme.objects.create(
@@ -654,7 +736,7 @@ def assign_theme(profile: Profile, theme: Theme) -> ProfileTheme:
 
     For trusted callers only (demo data, support): pros go through start_with_theme + publish.
     """
-    data = theme_defaults(theme)
+    data = theme_defaults(theme, profile)
     pt = ProfileTheme.objects.select_for_update().filter(profile=profile).first() or ProfileTheme(profile=profile)
     pt.theme = theme
     pt.palette = data["palette"]
@@ -681,7 +763,7 @@ def start_with_theme(profile: Profile, theme: Theme) -> ProfileTheme:
         pt.draft = {**live_data(pt), "palette": clean_palette(pt.palette, base=clean_palette(theme.palette))}
     else:
         _check_usable(profile, theme)
-        pt.draft = theme_defaults(theme)
+        pt.draft = theme_defaults(theme, profile)
     pt.draft_updated_at = timezone.now()
     pt.save(update_fields=["draft", "draft_updated_at", "updated_at"])
     return pt
@@ -692,7 +774,7 @@ def current_draft(profile: Profile) -> dict:
     pt = settings_for(profile)
     if pt is None:
         theme = default_theme()
-        data = theme_defaults(theme)
+        data = theme_defaults(theme, profile)
         if is_hex(profile.cover_color):
             data["palette"]["primary"] = profile.cover_color.upper()
         return data
@@ -736,11 +818,18 @@ def save_draft_for_theme(profile: Profile, theme: Theme, data: dict) -> ProfileT
     if not themes_enabled():
         raise ThemeError(_("Le choix des modèles est momentanément indisponible."))
     pt = _get_or_create_settings(profile)
-    clean = clean_draft(theme, data)
+    clean = _store_default_cta_as_empty(theme, clean_draft(theme, data), profile)
     pt.draft = clean
     pt.draft_updated_at = timezone.now()
     pt.save(update_fields=["draft", "draft_updated_at", "updated_at"])
     return pt
+
+
+def _store_default_cta_as_empty(theme: Theme, clean: dict, profile: Profile) -> dict:
+    """The editor shows the default button pre-filled: saving it untouched must keep it a default."""
+    if clean.get("cta_label") == default_cta(theme, profile):  # a label typed on purpose is kept as is
+        clean["cta_label"] = ""
+    return clean
 
 
 @transaction.atomic
@@ -749,7 +838,7 @@ def save_draft(profile: Profile, data: dict) -> ProfileTheme:
         raise ThemeError(_("Le choix des modèles est momentanément indisponible."))
     pt = _get_or_create_settings(profile)
     theme = get_theme((pt.draft or {}).get("theme")) or pt.theme
-    clean = clean_draft(theme, data)
+    clean = _store_default_cta_as_empty(theme, clean_draft(theme, data), profile)
     pt.draft = clean
     pt.draft_updated_at = timezone.now()
     pt.save(update_fields=["draft", "draft_updated_at", "updated_at"])

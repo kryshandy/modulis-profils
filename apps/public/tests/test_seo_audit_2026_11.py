@@ -36,6 +36,16 @@ def with_photo(profile, name="photo.webp"):
     return profile
 
 
+def on_avatar_layout(profile):
+    """Carte shows the portrait as a small avatar (≤ 136 px slot): the case where 800 px must never load.
+    (Signature, the default, now fills its large colour slab with the portrait.)"""
+    from apps.themes import services as themes
+    from apps.themes.models import Theme
+
+    themes.assign_theme(profile, Theme.objects.filter(layout="card", is_premium=False).first())
+    return profile
+
+
 @pytest.fixture
 def variants(monkeypatch):
     """Fake apps.profiles.services.image_variants (contract of the backend agent)."""
@@ -224,23 +234,23 @@ def test_local_business_without_optional_data():
 
 
 def test_profile_images_without_variants_keep_single_src(client):
-    profile = with_photo(indexable_profile())
+    profile = on_avatar_layout(with_photo(indexable_profile()))
     _, body = body_of(client, f"/{profile.slug}")
     img = re.search(r'<img class="profile-head__photo"[^>]*>', body).group(0)
     assert f'src="/media/profiles/{profile.pk}/photo.webp"' in img
-    assert 'width="160" height="160"' in img
+    assert 'width="136" height="136"' in img
     assert "srcset" not in img
 
 
 def test_responsive_images_never_load_800_for_small_slots(client, variants):
-    profile = with_photo(indexable_profile())
+    profile = on_avatar_layout(with_photo(indexable_profile()))
     other = with_photo(indexable_profile(), "other.webp")
     _, body = body_of(client, f"/{profile.slug}")
     avatar = re.search(r'<img class="profile-head__photo"[^>]*>', body).group(0)
     assert f'src="/media/profiles/{profile.pk}/photo-400.webp"' in avatar
     assert "photo-160.webp 160w, " in avatar
     assert "-800" not in avatar
-    assert 'sizes="160px" width="160" height="160"' in avatar
+    assert 'sizes="(min-width: 48rem) 8.5rem, 4.75rem" width="136" height="136"' in avatar
     preload = re.search(r'<link rel="preload" as="image"[^>]*>', body).group(0)
     assert 'imagesrcset="' in preload and "-800" not in preload
     thumb = re.search(rf'<img class="pro-card__photo" src="/media/profiles/{other.pk}/[^>]*>', body).group(0)
