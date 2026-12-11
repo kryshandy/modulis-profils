@@ -14,6 +14,8 @@ urlpatterns = [
     path("connexion/code", auth.verify_view, name="verify"),
     path("connexion/firebase", auth.firebase_verify_view, name="firebase_verify"),
     path("deconnexion", auth.logout_view, name="logout"),
+    path("confirmer-identite", auth.reauth_view, name="reauth"),
+    path("confirmer-identite/firebase", auth.reauth_firebase_view, name="reauth_firebase"),
     # Onboarding & walkthrough
     path("bienvenue/<slug:step>", onboarding.onboarding, name="onboarding"),
     path("visite-terminee", pages.tour_done, name="tour_done"),

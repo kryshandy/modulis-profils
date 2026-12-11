@@ -56,7 +56,7 @@
 <section class="card stack card--danger" id="supprimer">
   <h2 class="h2">{% translate "Supprimer ma page" %}</h2>
   <p class="muted">{% translate "Ta page, tes photos et tes textes seront effacés pour toujours. Tes cartes NFC seront désactivées. On ne peut pas revenir en arrière." %}</p>
-  <details{% if delete_form.errors %} open{% endif %}>
+  <details{% if delete_form.errors or delete_open %} open{% endif %}>
     <summary class="btn btn--ghost btn--danger">{% translate "Je veux supprimer ma page" %}</summary>
     <form class="stack" method="post" novalidate>
       {% csrf_token %}

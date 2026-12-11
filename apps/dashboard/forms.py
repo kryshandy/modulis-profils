@@ -65,6 +65,16 @@ class PhoneForm(ChannelChoiceMixin, forms.Form):
         self.setup_channels(channels)
 
 
+class ReauthSendForm(ChannelChoiceMixin, forms.Form):
+    """Re-verification before an erasure: the phone is the account's, only the channel is chosen."""
+
+    channel = channel_field()
+
+    def __init__(self, *args, channels=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.setup_channels(channels)
+
+
 class CodeForm(forms.Form):
     code = forms.CharField(
         label=_("Code reçu par SMS"),

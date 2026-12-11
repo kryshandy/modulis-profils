@@ -20,6 +20,8 @@ EXEMPT_NAMES = (
     "dashboard:firebase_verify",
     "dashboard:logout",
     "dashboard:data_export",
+    "dashboard:reauth",  # refusing the CGU and erasing the account needs a fresh code first
+    "dashboard:reauth_firebase",
     "legal:accept",
     "legal:refuse_delete",
 )

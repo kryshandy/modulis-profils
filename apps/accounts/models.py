@@ -75,6 +75,7 @@ class OTPChallenge(models.Model):
         LOGIN = "login", _("Connexion / inscription")
         CARD_ACTIVATION = "card", _("Activation de carte")
         PHONE_CHANGE = "phone_change", _("Changement de numéro")
+        REAUTH = "reauth", _("Confirmation avant suppression")
 
     phone = models.CharField(max_length=16, db_index=True)
     purpose = models.CharField(max_length=20, choices=Purpose.choices)

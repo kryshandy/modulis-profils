@@ -197,6 +197,8 @@ OTP_MAX_SENDS_PER_IP_PER_HOUR = 10
 OTP_MAX_SENDS_PER_DAY_GLOBAL = env.int("OTP_MAX_SENDS_PER_DAY_GLOBAL", default=2000)
 OTP_ALLOWED_PREFIXES = env.list("OTP_ALLOWED_PREFIXES", default=["+237"])
 OTP_HMAC_KEY = env("OTP_HMAC_KEY", default=SECRET_KEY)
+# Irreversible erasures need a phone proof (login or fresh code) younger than this (apps.accounts.reauth).
+REAUTH_MAX_AGE_SECONDS = 10 * 60
 SMS_BACKEND = env("SMS_BACKEND", default="apps.accounts.sms.ConsoleSmsBackend")
 DEFAULT_PHONE_REGION = "CM"
 

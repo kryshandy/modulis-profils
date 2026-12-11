@@ -4,6 +4,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.accounts.tests.otp_helpers import mark_recently_verified
 from apps.cards.models import Card, CardActivationAttempt
 from apps.cards.services import activate_card
 from apps.legal.conf import LEGAL_VERSION
@@ -130,6 +131,7 @@ def test_refuse_delete_erases_all_profiles_closes_reports_and_anonymizes(client,
     open_report = Report.objects.create(profile=p1, reason=Report.Reason.SPAM)
 
     client.force_login(user)
+    mark_recently_verified(client, user)
     with django_capture_on_commit_callbacks(execute=True):
         response = client.post(reverse("legal:refuse_delete"), {"confirm_delete": "1", "next": "/espace/parametres"})
 
@@ -165,6 +167,7 @@ def test_refuse_delete_erases_all_profiles_closes_reports_and_anonymizes(client,
 def test_refuse_delete_account_with_zero_profiles_anonymizes_user(client):
     user = UserFactory(phone="+237690445566", terms_version="")
     client.force_login(user)
+    mark_recently_verified(client, user)
 
     response = client.post(reverse("legal:refuse_delete"), {"confirm_delete": "1"})
     assert response.status_code == 302

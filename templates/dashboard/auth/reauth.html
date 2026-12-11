@@ -1,0 +1,73 @@
+{% extends "dashboard/auth/_layout.html" %}
+{% load i18n static dashboard_tags %}
+{% block page_title %}{% translate "Confirme que c'est bien toi" %}{% endblock %}
+{% block header %}
+<header class="auth__brand">
+  <a class="brand" href="{% url 'dashboard:home' %}">{% icon "logo" "brand__mark brand__mark--lg" %}<span class="brand__name">Modulis <b>Pro</b></span></a>
+</header>
+{% endblock %}
+{% block auth_content %}
+<h1 class="h1">{% translate "Confirme que c'est bien toi" %}</h1>
+{% if not sent %}
+  <p class="lead">{% blocktranslate with phone=phone_display %}Tu t'apprêtes à supprimer des données pour toujours. Pour vérifier que c'est bien toi, on va envoyer un code au <strong class="nowrap">{{ phone }}</strong>.{% endblocktranslate %}</p>
+  {% if error %}<p class="alert alert--error" role="alert">{{ error }}</p>{% endif %}
+  {% if can_send %}
+  <form method="post" class="stack" novalidate data-channel-form>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="send">
+    {% include "dashboard/auth/_channel_choice.html" %}
+    <button class="btn btn--primary btn--block btn--lg" type="submit" data-busy="{% translate 'Envoi du code…' %}">{% translate "Recevoir mon code" %}</button>
+  </form>
+  {% else %}
+  <p class="alert alert--warning" role="alert">{% translate "L'envoi de codes est momentanément indisponible. Réessaie plus tard." %}</p>
+  {% endif %}
+{% else %}
+  {% if channel.code == "whatsapp" %}
+    <p class="lead">{% blocktranslate with phone=phone_display %}Ouvre WhatsApp : on vient d'envoyer un code à 6 chiffres au <strong class="nowrap">{{ phone }}</strong>.{% endblocktranslate %}</p>
+  {% elif firebase %}
+    <p class="lead">{% blocktranslate with phone=phone_display %}Tu vas recevoir un SMS avec un code à 6 chiffres au <strong class="nowrap">{{ phone }}</strong>.{% endblocktranslate %}</p>
+  {% else %}
+    <p class="lead">{% blocktranslate with phone=phone_display %}On vient d'envoyer un code à 6 chiffres par SMS au <strong class="nowrap">{{ phone }}</strong>.{% endblocktranslate %}</p>
+  {% endif %}
+  {% if channel.code == "console" %}<p class="alert alert--warning">{{ channel.verify_hint }}</p>{% endif %}
+  {% if delivery_error %}<p class="alert alert--warning" role="alert">{{ delivery_error }}</p>{% endif %}
+  {% if error %}<p class="alert alert--error" role="alert">{{ error }}</p>{% endif %}
+  {% include "dashboard/auth/_firebase.html" %}
+  <form method="post" class="stack" novalidate{% if firebase %} data-firebase-form{% endif %}>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="verify">
+    <div class="form-field{% if form.code.errors %} form-field--error{% endif %}">
+      <label class="form-field__label" for="{{ form.code.id_for_label }}">{{ form.code.label }}</label>
+      {{ form.code }}
+      {% for e in form.code.errors %}<p class="form-field__error" role="alert">{{ e }}</p>{% endfor %}
+    </div>
+    <button class="btn btn--primary btn--block btn--lg" type="submit"{% if not firebase %} data-busy="{% translate 'Vérification…' %}"{% endif %}>{% translate "Valider" %}</button>
+  </form>
+  <div class="resend">
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="resend">
+      <button class="btn btn--link" type="submit" data-countdown="{{ resend_wait }}" data-countdown-label="{% translate 'Renvoyer le code dans %s s' %}">{% translate "Je n'ai rien reçu : renvoyer le code" %}</button>
+    </form>
+    {% for other in other_channels %}
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="switch">
+      <input type="hidden" name="channel" value="{{ other.code }}">
+      <button class="btn btn--link" type="submit">{% if other.code == "whatsapp" %}{% translate "Recevoir plutôt le code par WhatsApp" %}{% elif other.code == "console" %}{{ other.choice_label }}{% else %}{% translate "Recevoir plutôt le code par SMS" %}{% endif %}</button>
+    </form>
+    {% endfor %}
+  </div>
+  <p class="small muted">{% if channel.code == "whatsapp" %}{% translate "Le message WhatsApp arrive en quelques secondes. Le code expire au bout de 5 minutes." %}{% else %}{% translate "Le SMS peut mettre jusqu'à une minute à arriver. Le code expire au bout de 5 minutes." %}{% endif %}</p>
+{% endif %}
+{% if support_whatsapp and error or support_whatsapp and not can_send %}
+<p class="small muted">{% translate "Tu n'arrives pas à recevoir de code ? Le support peut supprimer ta page ou ton compte après avoir vérifié ton identité." %}
+  <a href="https://wa.me/{{ support_whatsapp }}" target="_blank" rel="noopener">{% translate "Écrire au support" %}</a></p>
+{% endif %}
+<p><a class="btn btn--link" href="{{ cancel_url }}">{% translate "Annuler et revenir en arrière" %}</a></p>
+{% endblock %}
+{% block scripts %}
+  {{ block.super }}
+  <script src="{% static 'js/auth.js' %}" defer></script>
+  {% if firebase %}<script type="module" src="{% static 'js/firebase-otp.js' %}"></script>{% endif %}
+{% endblock %}

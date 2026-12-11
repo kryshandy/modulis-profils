@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.accounts.tests.otp_helpers import mark_recently_verified
 from apps.cards.models import Card
 from apps.profiles.models import Profile, SlugRegistry
 from tests.factories import CardFactory, ProfileFactory, make_complete_profile
@@ -173,6 +174,7 @@ class TestSettings:
     def test_delete_page_then_logout(self, logged_client, profile):
         card = CardFactory(status=Card.Status.ACTIVE, profile=profile)
         slug = profile.slug
+        mark_recently_verified(logged_client, profile.user)
         response = logged_client.post(reverse("dashboard:settings"), {"action": "delete", "confirm": slug})
         assert response["Location"] == reverse("dashboard:login")
         profile.refresh_from_db()

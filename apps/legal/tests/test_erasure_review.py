@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 from django.test import Client
 from django.urls import reverse
 
+from apps.accounts.tests.otp_helpers import mark_recently_verified
 from apps.billing.models import Plan
 from apps.billing.services import grant_plan
 from apps.legal.export import export_user_data
@@ -24,6 +25,7 @@ MANIFEST = {"schema": "modulis-theme/v1", "meta": {"name": "Paul Plombier"}}
 
 def _refuse(client, user, django_capture_on_commit_callbacks):
     client.force_login(user)
+    mark_recently_verified(client, user)
     with django_capture_on_commit_callbacks(execute=True):
         return client.post(reverse("legal:refuse_delete"), {"confirm_delete": "1"})
 

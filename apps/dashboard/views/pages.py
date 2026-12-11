@@ -10,11 +10,13 @@ from django.core.exceptions import ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 from django_ratelimit.decorators import ratelimit
 
+from apps.accounts import reauth
 from apps.accounts.services import set_email
 from apps.cards.services import CardError, activate_card, check_activation_code, disable_card, get_card
 from apps.core import csp
@@ -198,6 +200,7 @@ def _settings_context(request, **forms):
         "language_form": forms.get("language_form") or LanguageForm(instance=profile),
         "email_form": forms.get("email_form") or RecoveryEmailForm(initial={"email": request.user.email}),
         "delete_form": forms.get("delete_form") or DeleteProfileForm(expected=profile.slug),
+        "delete_open": request.GET.get("suppression") == "1",
     }
 
 
@@ -241,6 +244,8 @@ def settings_view(request):
     if action == "delete":
         form = DeleteProfileForm(request.POST, expected=profile.slug)
         if form.is_valid():
+            if not reauth.is_recently_verified(request):  # a stolen session alone must not erase a page
+                return reauth.redirect_to_reauth(request, reverse("dashboard:settings") + "?suppression=1")
             profiles.delete_profile(profile)
             request.session.pop(SESSION_PROFILE_KEY, None)
             logout(request)

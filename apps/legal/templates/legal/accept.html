@@ -30,8 +30,9 @@
         <p>Tu ne souhaites pas accepter ?</p>
         <a href="{% url 'dashboard:data_export' %}">Télécharger mes données</a>
         <form method="post" action="{% url 'dashboard:logout' %}">{% csrf_token %}<button type="submit" class="lg-link">Me déconnecter</button></form>
-        <details class="lg-accept__hint"{% if delete_error %} open{% endif %}>
+        <details class="lg-accept__hint"{% if delete_error or delete_open %} open{% endif %}>
           <summary class="lg-link">{% translate "Supprimer mon compte et mes pages" %}</summary>
+          {% for message in messages %}<p class="lg-accept__notice" role="status">{{ message }}</p>{% endfor %}
           <form method="post" action="{% url 'legal:refuse_delete' %}" class="lg-accept__form">
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ next }}">

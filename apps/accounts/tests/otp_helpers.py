@@ -100,3 +100,12 @@ class FirebaseKeys:
         if alg == "HS256":
             return jwt.encode(claims, "x" * 32, algorithm="HS256", headers={"kid": kid})
         return jwt.encode(claims, key or self.private_key, algorithm=alg, headers={"kid": kid})
+
+
+def mark_recently_verified(client, user, *, age: int = 0):
+    """Give the test client's session a phone proof (apps.accounts.reauth), `age` seconds old."""
+    from apps.accounts.reauth import SESSION_VERIFIED
+
+    session = client.session
+    session[SESSION_VERIFIED] = {"uid": user.pk, "at": int(time.time()) - age}
+    session.save()
