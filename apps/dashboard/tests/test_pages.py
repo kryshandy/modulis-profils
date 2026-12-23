@@ -138,10 +138,14 @@ class TestSettings:
         assert "actuelle" in logged_client.get(check, {"slug": profile.slug}).content.decode()
 
     def test_slug_check_rate_limited(self, logged_client):
+        from unittest import mock
+
         check = reverse("dashboard:slug_check")
-        for _ in range(60):
-            logged_client.get(check, {"slug": "abc-def"})
-        assert "Doucement" in logged_client.get(check, {"slug": "abc-def"}).content.decode()
+        # Frozen clock: a fixed 60/m window must not roll over in the middle of the 61 requests.
+        with mock.patch("django_ratelimit.core.time.time", return_value=1_800_000_000):
+            for _ in range(60):
+                logged_client.get(check, {"slug": "abc-def"})
+            assert "Doucement" in logged_client.get(check, {"slug": "abc-def"}).content.decode()
 
     def test_change_slug(self, logged_client, profile):
         old = profile.slug
