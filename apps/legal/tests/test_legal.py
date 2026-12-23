@@ -258,3 +258,18 @@ def test_purge_expired_records_respects_retention():
     assert AuditLog.objects.filter(pk=recent_log.pk).exists()
     assert Report.objects.filter(pk=open_old.pk).exists()  # still to be handled: never purged
     assert not Report.objects.filter(pk=handled_old.pk).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("path", ["/cgu", "/confidentialite", "/mentions-legales"])
+def test_legal_pages_have_full_seo_head_and_are_in_the_sitemap(client, path):
+    import html
+    import re
+
+    body = client.get(path).content.decode()
+    description = html.unescape(re.search(r'<meta name="description" content="([^"]*)"', body).group(1))
+    assert 120 <= len(description) <= 160
+    assert 'property="og:title"' in body and 'name="twitter:card"' in body
+    assert 'content="index, follow"' in body
+    assert body.count("favicon.svg") == 1
+    assert f"{path}</loc>" in client.get("/sitemap-pages.xml").content.decode()

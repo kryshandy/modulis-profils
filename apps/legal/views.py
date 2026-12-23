@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
@@ -14,6 +15,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.accounts.reauth import is_recently_verified, redirect_to_reauth
+from apps.seo.meta import page_meta
 
 from .conf import LEGAL_CHANGES, LEGAL_EFFECTIVE_DATE, LEGAL_VERSION, company
 from .services import needs_acceptance, record_acceptance, refuse_terms_and_delete_account
@@ -23,19 +25,46 @@ def _context(**extra) -> dict:
     return {"legal": company(), "legal_version": LEGAL_VERSION, "legal_date": LEGAL_EFFECTIVE_DATE, **extra}
 
 
+def _document(request, template: str, doc: str, name: str, description: str):
+    """Public legal page: indexable, with the full head meta (description, canonical, Open Graph)."""
+    meta = page_meta(title=f"{name} – {settings.SITE_NAME}", description=description, path=request.path, indexable=True)
+    return render(request, template, _context(doc=doc, meta=meta))
+
+
 @require_GET
 def terms(request):
-    return render(request, "legal/cgu.html", _context(doc="terms"))
+    return _document(
+        request,
+        "legal/cgu.html",
+        "terms",
+        "Conditions générales d'utilisation",
+        f"Conditions d'utilisation de {settings.SITE_NAME} : pages pros gratuites, cartes NFC, offres payantes, "
+        "contenus publiés, modération, responsabilités et résiliation.",
+    )
 
 
 @require_GET
 def privacy(request):
-    return render(request, "legal/confidentialite.html", _context(doc="privacy"))
+    return _document(
+        request,
+        "legal/confidentialite.html",
+        "privacy",
+        "Politique de confidentialité",
+        f"Comment {settings.SITE_NAME} collecte, utilise, protège et conserve vos données personnelles "
+        "(téléphone, page pro, statistiques), et comment exercer vos droits.",
+    )
 
 
 @require_GET
 def notice(request):
-    return render(request, "legal/mentions_legales.html", _context(doc="notice"))
+    return _document(
+        request,
+        "legal/mentions_legales.html",
+        "notice",
+        "Mentions légales",
+        f"Mentions légales de {settings.SITE_NAME} : éditeur, directeur de la publication, hébergeur, contact "
+        "et propriété intellectuelle du site et des pages pros.",
+    )
 
 
 def _safe_next(request, value: str) -> str:

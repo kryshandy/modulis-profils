@@ -44,3 +44,10 @@ def test_favicon_ico_redirects_to_brand_icon(client):
     response = client.get("/favicon.ico")
     assert response.status_code == 302
     assert response["Location"].endswith("img/brand/favicon-32.png")
+
+
+@pytest.mark.django_db
+def test_favicon_ico_is_cacheable_and_language_independent(client):
+    response = client.get("/favicon.ico")
+    assert "max-age=86400" in response["Cache-Control"] and "public" in response["Cache-Control"]
+    assert "Accept-Language" not in response.get("Vary", "")

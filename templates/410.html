@@ -1,4 +1,5 @@
 {% extends "public/base_public.html" %}
+{% block favicons %}{% endblock %}{# brand_head (platform_head) already declares them #}
 {% load i18n %}
 {% block title %}{% translate "Page supprimée" %} – {{ SITE_NAME }}{% endblock %}
 {% block seo %}<meta name="robots" content="noindex, follow">{% endblock %}

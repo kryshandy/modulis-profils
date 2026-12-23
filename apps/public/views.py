@@ -199,6 +199,18 @@ def _hide_branding(profile: Profile) -> bool:
         return False
 
 
+def _similar_title(profile: Profile, city, similar: list) -> str:
+    """Title of the « other pros » block, true to what it lists (same trade and city, or wider)."""
+    if not similar:
+        return ""
+    same_city = city is not None and all(p.city_id == profile.city_id for p in similar)
+    if same_city and profile.trade and all(p.trade_id == profile.trade_id for p in similar):
+        return _("Autres %(plural)s à %(city)s") % {"plural": profile.trade.plural_name.lower(), "city": city.name}
+    if same_city:
+        return _("Autres pros à %(city)s") % {"city": city.name}
+    return _("D'autres pros à découvrir")
+
+
 def _crumbs_for_jsonld(crumbs: list[tuple[str, str]], current_path: str) -> list[tuple[str, str]]:
     """BreadcrumbList: the linked levels only (pages meeting the threshold), then the current page."""
     *parents, (name, _path) = crumbs
@@ -712,11 +724,7 @@ def _profile_context(
         "contact_rel": CONTACT_REL,
         "user_link_rel": USER_LINK_REL,
         "similar": similar,
-        "similar_title": (
-            _("Autres %(plural)s à %(city)s") % {"plural": profile.trade.plural_name.lower(), "city": city.name}
-            if similar and profile.trade and city
-            else ""
-        ),
+        "similar_title": _similar_title(profile, city, similar),
         "show_branding": not _hide_branding(profile),
         "signup_url": signup_url(),
         "report_url": report_url(profile.slug),

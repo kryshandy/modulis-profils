@@ -80,10 +80,16 @@ class DirectorySitemap(SiteUrlSitemap):
 
 class StaticPagesSitemap(SiteUrlSitemap):
     def items(self):
-        return ["public:home"]
+        return ["public:home", "legal:terms", "legal:privacy", "legal:notice"]
 
     def location(self, item):
         return reverse(item)
+
+    def lastmod(self, item):
+        if item != "public:home":
+            return None  # versioned in git: no reliable date to give
+        # The home lists the latest pages: it changes whenever one of them does.
+        return _seconds(selectors.indexable_profiles().aggregate(latest=Max("content_updated_at"))["latest"])
 
 
 SITEMAPS = {

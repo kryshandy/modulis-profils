@@ -356,3 +356,47 @@ def test_og_image(client):
     assert image.size == (1200, 630)
     again = client.get(f"/{profile.slug}/og.png")  # served from the storage cache
     assert again.content == response.content
+
+
+def test_similar_profiles_completed_when_alone_in_trade_and_city(client):
+    """Internal linking (plan §6.9): a page alone of its kind still links to 3 other pages."""
+    from apps.core.models import City, Trade
+
+    profile = indexable_profile()
+    other_trade = Trade.objects.exclude(pk=profile.trade_id).first()
+    other_city = City.objects.exclude(pk=profile.city_id).first()
+    same_city = [indexable_profile() for _ in range(2)]
+    same_trade_elsewhere = indexable_profile()
+    Profile.objects.filter(pk__in=[p.pk for p in same_city]).update(trade=other_trade)
+    Profile.objects.filter(pk=same_trade_elsewhere.pk).update(city=other_city)
+    _, body = page(client, f"/{profile.slug}")
+    assert "Autres plombiers" not in body  # the title tells what the block really lists
+    assert "D&#x27;autres pros à découvrir" in body or "D'autres pros à découvrir" in body
+    for other in [*same_city, same_trade_elsewhere]:
+        assert f'href="/{other.slug}"' in body
+
+
+def test_similar_profiles_city_title_when_only_same_city(client):
+    from apps.core.models import Trade
+
+    profile = indexable_profile()
+    others = [indexable_profile() for _ in range(3)]
+    Profile.objects.filter(pk__in=[p.pk for p in others]).update(
+        trade=Trade.objects.exclude(pk=profile.trade_id).first()
+    )
+    _, body = page(client, f"/{profile.slug}")
+    assert "Autres pros à Douala" in body
+
+
+def test_similar_profiles_fall_back_to_latest_pages(client):
+    from apps.core.models import City, Trade
+
+    profile = indexable_profile()
+    others = [indexable_profile() for _ in range(3)]
+    Profile.objects.filter(pk__in=[p.pk for p in others]).update(
+        trade=Trade.objects.exclude(pk=profile.trade_id).first(),
+        city=City.objects.exclude(pk=profile.city_id).first(),
+    )
+    _, body = page(client, f"/{profile.slug}")
+    for other in others:
+        assert f'href="/{other.slug}"' in body

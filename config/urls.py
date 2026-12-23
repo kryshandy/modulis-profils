@@ -9,9 +9,11 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.templatetags.static import static as static_url
 from django.urls import include, path
+from django.utils.cache import patch_cache_control
 from django.views.generic import RedirectView
 
 from apps.core.views import healthz
+from apps.public.http import mark_language_independent
 
 
 class FaviconRedirect(RedirectView):
@@ -21,6 +23,12 @@ class FaviconRedirect(RedirectView):
 
     def get_redirect_url(self, *args, **kwargs):
         return static_url("img/brand/favicon-32.png")
+
+    def get(self, request, *args, **kwargs):
+        # Asked on every visit: cacheable for a day, the same for every language.
+        response = mark_language_independent(super().get(request, *args, **kwargs))
+        patch_cache_control(response, public=True, max_age=86400)
+        return response
 
 
 admin.site.site_header = "Modulis Profils — Administration"

@@ -91,16 +91,30 @@ def trades_in_city(city: City) -> list[dict]:
     return [c for c in directory_combos() if c["city"].pk == city.pk]
 
 
-def similar_profiles(profile: Profile, limit: int = 6) -> list[Profile]:
-    """« Autres plombiers à Douala » block (internal linking, plan §6.9)."""
-    if not (profile.trade_id and profile.city_id):
+def similar_profiles(profile: Profile, limit: int = 6, minimum: int = 3) -> list[Profile]:
+    """« Autres plombiers à Douala » block (internal linking, plan §6.9).
+
+    Same trade and city first; when that gives fewer than `minimum` links, completed with other
+    trades of the same city, then the same trade elsewhere, then the latest pages anywhere.
+    """
+    if not (profile.trade_id or profile.city_id):
         return []
-    return list(
-        indexable_profiles()
-        .filter(trade_id=profile.trade_id, city_id=profile.city_id)
-        .exclude(pk=profile.pk)
-        .order_by("-content_updated_at", "-pk")[:limit]
-    )
+    base = indexable_profiles().exclude(pk=profile.pk).order_by("-content_updated_at", "-pk")
+    tiers = []
+    if profile.trade_id and profile.city_id:
+        tiers.append(base.filter(trade_id=profile.trade_id, city_id=profile.city_id))
+    if profile.city_id:
+        tiers.append(base.filter(city_id=profile.city_id))
+    if profile.trade_id:
+        tiers.append(base.filter(trade_id=profile.trade_id))
+    tiers.append(base)  # last resort: the latest pages, so every page links to `minimum` others
+    found: dict[int, Profile] = {}
+    for i, tier in enumerate(tiers):
+        if i and len(found) >= minimum:
+            break
+        for p in tier.exclude(pk__in=list(found))[: limit - len(found)]:
+            found[p.pk] = p
+    return list(found.values())
 
 
 def active_card_code(profile: Profile) -> str | None:
