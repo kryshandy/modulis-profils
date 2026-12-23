@@ -23,6 +23,8 @@ STORAGES = {
 TURNSTILE_SITE_KEY = ""
 TURNSTILE_SECRET_KEY = ""
 KLIZ_ENABLED = False
+BILLING_DEMO_MODE = True  # each test that needs the production behaviour turns it off
+BILLING_SANDBOX_ENABLED = True
 TRUSTED_PROXY_IPS: list[str] = []
 STAFF_2FA_REQUIRED = True  # conftest marks force_login() staff sessions as verified (apps.security.testing)
 

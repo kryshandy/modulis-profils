@@ -37,7 +37,11 @@ class PaymentProvider(ABC):
 
     @abstractmethod
     def verify(self, payment: Payment) -> dict:
-        """Verify the current status of a payment with the provider."""
+        """Verify the current status of a payment with the provider.
+
+        A real provider asks its own API here and never trusts `payment.raw_payload`: confirm_payment
+        merges the webhook body into it before calling verify(). Only the local sandbox reads it.
+        """
 
     @abstractmethod
     def parse_webhook(self, request: HttpRequest) -> dict:
@@ -51,8 +55,11 @@ class SandboxPaymentProvider(PaymentProvider):
     SIGNATURE_HEADER = "X-Sandbox-Signature"
 
     def _hmac_key(self) -> bytes:
-        key = getattr(settings, "BILLING_SANDBOX_HMAC_KEY", settings.SECRET_KEY)
-        return key.encode("utf-8")
+        key = getattr(settings, "BILLING_SANDBOX_HMAC_KEY", "")
+        if key:
+            return key.encode("utf-8")
+        # Fallback derived from SECRET_KEY with its own purpose, never the raw secret itself.
+        return hashlib.sha256(b"modulis.billing.sandbox-webhook:" + settings.SECRET_KEY.encode("utf-8")).digest()
 
     def sign(self, payload_bytes: bytes) -> str:
         """Compute the HMAC-SHA256 hex digest for a raw webhook payload."""
@@ -137,6 +144,8 @@ PROVIDERS: dict[str, type[PaymentProvider]] = {
 def get_provider(name: str) -> PaymentProvider:
     """Instantiate a registered payment provider by name."""
     provider_cls = PROVIDERS.get(name)
+    if provider_cls is SandboxPaymentProvider and not settings.BILLING_SANDBOX_ENABLED:
+        provider_cls = None  # the simulator never runs in production (settings.BILLING_SANDBOX_ENABLED)
     if provider_cls is None:
         raise PaymentError(_("Fournisseur de paiement inconnu."))
     return provider_cls()

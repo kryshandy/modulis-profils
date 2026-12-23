@@ -19,6 +19,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 from django_ratelimit.decorators import ratelimit
 
+from apps.blocks import services as blocks_services
 from apps.core import csp
 from apps.dashboard.views.common import dash_render, profile_required
 from apps.public.http import set_private_no_store
@@ -184,7 +185,19 @@ def customize(request):
         draft = {**draft, **{k: v for k, v in data.items() if k != "palette"}}
     palette = services.clean_palette(draft.get("palette"), base=services.clean_palette(theme.palette))
     resolved = services.resolve(profile, "draft") if services.settings_for(profile) else None
-    sections = services.normalize_sections(draft.get("sections"))
+    # Page builder blocks ("b<id>") sit among the sections, labelled with their own title. Normalized
+    # against the page's visible blocks: deleted or moderated ones dropped, missing ones shown.
+    block_labels = blocks_services.block_labels(profile)
+    category = services.page_category(profile, theme)
+    sections = [
+        {
+            **s,
+            "label": block_labels.get(s["key"], s["key"])
+            if services.is_block_key(s["key"])
+            else services.section_label(s["key"], category),
+        }
+        for s in services.normalize_sections(draft.get("sections"), block_keys=services.block_keys_for(profile))
+    ]
     context = {
         "theme": theme,
         # a theme's default button follows the pro's trade (see services.effective_cta)
@@ -208,7 +221,7 @@ def customize(request):
         "sections": [
             {
                 "key": s["key"],
-                "label": services.section_label(s["key"], services.page_category(profile, theme)),
+                "label": s["label"],
                 "visible": s["visible"],
                 "locked": s["key"] in services.LOCKED_SECTIONS,
                 "first": i == 0,

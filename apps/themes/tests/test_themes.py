@@ -505,3 +505,65 @@ def test_publish_is_rate_limited_per_user(client, pro):
     assert response.redirect_chain[0][0] == reverse("themes:publish")
     assert "Réessaie un peu plus tard" in body_of(response)
     assert ProfileTheme.objects.get(profile=pro).published_version == 10
+
+
+def test_customizer_lists_page_builder_blocks_by_title(client, pro):
+    """Regression: a pro with a custom block ("b<id>" section) used to get a 500 (KeyError)."""
+    from apps.blocks import services as blocks
+
+    client.post(reverse("themes:use", args=["chantier"]))
+    block = blocks.add_block(pro, "text")
+    from django.http import QueryDict
+
+    blocks.update_block(block, QueryDict("f_title=Nos+garanties&f_body=Dix+ans."), {})
+    untitled = blocks.add_block(pro, "faq")
+    gone = blocks.add_block(pro, "steps")
+    gone_key = gone.key
+    blocks.delete_block(gone)
+    draft = ProfileTheme.objects.get(profile=pro).draft
+    draft["sections"] = [*draft.get("sections", []), {"key": gone_key, "visible": True}]
+    ProfileTheme.objects.filter(profile=pro).update(draft=draft)
+
+    response = client.get(reverse("themes:customize"))
+    assert response.status_code == 200
+    body = body_of(response)
+    assert "Nos garanties" in body
+    assert f'data-section="{untitled.key}"' in body
+    assert f'data-section="{gone_key}"' not in body  # deleted block: dropped, never a crash
+
+
+def test_customizer_keeps_block_order_and_visibility_through_publish(client, pro):
+    """Regression: saving the customizer dropped the "b<id>" keys, so a hidden block came back on publish."""
+    from django.http import QueryDict
+
+    from apps.blocks import services as blocks
+
+    client.post(reverse("themes:use", args=["chantier"]))
+    block = blocks.add_block(pro, "text")
+    blocks.update_block(block, QueryDict("f_title=Nos+garanties&f_body=Dix+ans."), {})
+    other = ProfileFactory()
+    foreign = blocks.add_block(other, "text")
+    order = ["services", block.key, foreign.key, "about", "gallery", "hours", "area", "links", "contact"]
+    data = {"order": order, "visible_services": "on", "visible_about": "on", "visible_gallery": "on"}
+    response = client.post(reverse("themes:customize"), data, HTTP_X_REQUESTED_WITH="theme-editor")
+    assert response.status_code == 200 and response.json()["ok"]
+
+    draft = ProfileTheme.objects.get(profile=pro).draft
+    keys = [s["key"] for s in draft["sections"]]
+    assert keys[:2] == ["services", block.key]  # the pro's own block kept where he put it
+    assert foreign.key not in keys  # another page's block is never referenced
+    assert {s["key"]: s["visible"] for s in draft["sections"]}[block.key] is False
+
+    services.publish(pro)
+    live = {s["key"]: s["visible"] for s in ProfileTheme.objects.get(profile=pro).sections}
+    assert live[block.key] is False
+    assert "Nos garanties" not in body_of(client.get(f"/{pro.slug}"))
+
+
+def test_customizer_lists_blocks_missing_from_the_draft(client, pro):
+    from apps.blocks import services as blocks
+
+    client.post(reverse("themes:use", args=["chantier"]))
+    block = blocks.add_block(pro, "faq")
+    ProfileTheme.objects.filter(profile=pro).update(draft={"theme": "chantier"})
+    assert f'data-section="{block.key}"' in body_of(client.get(reverse("themes:customize")))

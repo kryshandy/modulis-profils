@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.contrib import messages
 from django.shortcuts import redirect
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods
 
 from apps.billing.models import Plan
-from apps.billing.services import current_plan_code, current_subscription, grant_plan
+from apps.billing.services import cancel_subscriptions, current_plan_code, current_subscription, grant_plan
 
 from .common import dash_render, profile_required
 
@@ -55,6 +56,21 @@ def billing_view(request):
         if plan.code == active_code:
             messages.info(request, _("Tu utilises déjà l'offre %(plan)s.") % {"plan": plan.name})
             return redirect("dashboard:billing")
+        if not settings.BILLING_DEMO_MODE and plan.code != Plan.Code.FREE:
+            # No online payment yet (Lot 8): a paid plan is never granted for free in production.
+            messages.info(
+                request,
+                _(
+                    "Le paiement en ligne arrive bientôt. Pour passer à l'offre %(plan)s dès maintenant, "
+                    "écris-nous à %(email)s."
+                )
+                % {"plan": plan.name, "email": settings.LEGAL_EMAIL},
+            )
+            return redirect("dashboard:billing")
+        if plan.code == Plan.Code.FREE:
+            cancel_subscriptions(profile)
+            messages.success(request, _("Tu es revenu à l'offre gratuite. Ta page reste en ligne."))
+            return redirect("dashboard:billing")
         grant_plan(
             profile,
             plan,
@@ -93,5 +109,7 @@ def billing_view(request):
             "current_plan_code": active_code,
             "current_plan": current_plan,
             "plan_cards": plan_cards,
+            "demo_mode": settings.BILLING_DEMO_MODE,
+            "contact_email": settings.LEGAL_EMAIL,
         },
     )

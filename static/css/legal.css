@@ -119,3 +119,7 @@
   .lg-doc { max-width: none; font-size: 11pt; color: #000; }
   .lg-doc a { color: #000; }
 }
+
+/* Section numbers: the brand teal is too dark on the night background (3.5:1), aqua passes AA. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lg-num { color: var(--pf-aqua); } }
+:root[data-theme="dark"] .lg-num { color: var(--pf-aqua); }

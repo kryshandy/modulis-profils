@@ -23,7 +23,11 @@
   {% else %}
     <p class="small">{% translate "Ta page est en ligne gratuitement, sans limite de durée." %}</p>
   {% endif %}
+  {% if demo_mode %}
   <p class="small muted">{% translate "Mode démo interne : le changement d'offre est activé immédiatement sans paiement en ligne." %}</p>
+  {% else %}
+  <p class="small muted">{% translate "Paiement par Mobile Money bientôt disponible. En attendant, contacte-nous pour passer à une offre payante." %}</p>
+  {% endif %}
 </section>
 
 <section class="stack" aria-labelledby="plans-list-title">
@@ -62,8 +66,12 @@
         <div class="plan-card__cta">
           {% if item.is_current %}
             <button class="btn btn--ghost btn--block" type="button" disabled aria-disabled="true">{% translate "Offre actuelle" %}</button>
+          {% elif not demo_mode and item.plan.code != "free" %}
+            <a class="btn {% if item.is_featured %}btn--primary{% else %}btn--ghost{% endif %} btn--block" href="mailto:{{ contact_email }}?subject={{ item.plan.name|urlencode }}">
+              {% blocktranslate with name=item.plan.name %}Demander l'offre {{ name }}{% endblocktranslate %}
+            </a>
           {% else %}
-            <form method="post" action="{% url 'dashboard:billing' %}">
+            <form method="post" action="{% url 'dashboard:billing' %}"{% if item.plan.code == "free" and current_plan_code != "free" %} data-confirm="{% translate 'Revenir à l’offre gratuite ? Tu perdras les avantages de ton offre actuelle tout de suite.' %}"{% endif %}>
               {% csrf_token %}
               <input type="hidden" name="plan_code" value="{{ item.plan.code }}">
               <button class="btn {% if item.is_featured %}btn--primary{% else %}btn--ghost{% endif %} btn--block" type="submit" data-busy="{% translate 'Activation…' %}">

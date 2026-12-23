@@ -25,7 +25,8 @@ def palette_from_post(post, theme: Theme, current: dict) -> dict:
 
 
 def sections_from_post(post) -> list[dict]:
-    order = [key for key in post.getlist("order") if key in services.SECTION_KEYS]
+    # Page builder blocks ("b<id>") are kept too: save_draft drops those that are not the page's own.
+    order = [key for key in post.getlist("order") if key in services.SECTION_KEYS or services.is_block_key(key)]
     order = list(dict.fromkeys(order)) or list(services.SECTION_KEYS)
     sections = [{"key": key, "visible": post.get(f"visible_{key}") == "on"} for key in order]
     move = post.get("move", "")
@@ -54,7 +55,8 @@ def draft_from_post(post, theme: Theme, current: dict) -> dict:
         "corners": post.get("corners") or current.get("corners"),
         "hero_variant": post.get("hero_variant") or current.get("hero_variant"),
         "cta_label": post.get("cta_label", current.get("cta_label", "")),
-        "sections": sections_from_post(post),
+        # No section list posted (another form of the page): keep the current order and visibility.
+        "sections": sections_from_post(post) if post.getlist("order") else current.get("sections"),
         "style_options": style_options_from_post(post, current.get("style_options")),
     }
 

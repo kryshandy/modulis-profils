@@ -818,11 +818,18 @@ def save_draft_for_theme(profile: Profile, theme: Theme, data: dict) -> ProfileT
     if not themes_enabled():
         raise ThemeError(_("Le choix des modèles est momentanément indisponible."))
     pt = _get_or_create_settings(profile)
-    clean = _store_default_cta_as_empty(theme, clean_draft(theme, data), profile)
+    clean = _clean_draft_for(profile, theme, data)
     pt.draft = clean
     pt.draft_updated_at = timezone.now()
     pt.save(update_fields=["draft", "draft_updated_at", "updated_at"])
     return pt
+
+
+def _clean_draft_for(profile: Profile, theme: Theme, data: dict) -> dict:
+    """clean_draft + the page's own blocks: foreign or deleted block keys dropped, missing ones kept."""
+    clean = _store_default_cta_as_empty(theme, clean_draft(theme, data), profile)
+    clean["sections"] = normalize_sections(clean["sections"], block_keys=block_keys_for(profile))
+    return clean
 
 
 def _store_default_cta_as_empty(theme: Theme, clean: dict, profile: Profile) -> dict:
@@ -838,7 +845,7 @@ def save_draft(profile: Profile, data: dict) -> ProfileTheme:
         raise ThemeError(_("Le choix des modèles est momentanément indisponible."))
     pt = _get_or_create_settings(profile)
     theme = get_theme((pt.draft or {}).get("theme")) or pt.theme
-    clean = _store_default_cta_as_empty(theme, clean_draft(theme, data), profile)
+    clean = _clean_draft_for(profile, theme, data)
     pt.draft = clean
     pt.draft_updated_at = timezone.now()
     pt.save(update_fields=["draft", "draft_updated_at", "updated_at"])

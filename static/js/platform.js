@@ -63,6 +63,14 @@
   var cityButtons = Array.prototype.slice.call(cityList.querySelectorAll(".pf-city"));
   var comboButtons = comboList ? Array.prototype.slice.call(comboList.querySelectorAll(".pf-combo")) : [];
   var proCards = prosList ? Array.prototype.slice.call(prosList.querySelectorAll(".pro-card")) : [];
+  // With JS the chips filter in place (toggle buttons); the links stay plain links without JS.
+  cityButtons.concat(comboButtons).forEach(function (btn) {
+    if (btn.tagName !== "A") return;
+    btn.setAttribute("role", "button");
+    btn.addEventListener("keydown", function (e) { // a button also answers the space bar
+      if (e.key === " ") { e.preventDefault(); btn.click(); }
+    });
+  });
 
   if (controls) controls.hidden = false;
 

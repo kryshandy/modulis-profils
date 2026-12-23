@@ -163,7 +163,7 @@
       </div>
     </div>
     <ul class="chips pf-cloud" id="pf-city-list">
-      {% for c in cities %}<li data-city-item="{{ c.city.name|lower }}">{% if c.linked %}<a class="chip pf-city" href="{{ c.url }}" data-city-slug="{{ c.city.slug }}" data-city-name="{{ c.city.name }}" data-city-count="{{ c.count }}" data-city-url="{{ c.url }}" aria-pressed="false">{{ c.city.name }} <span class="chip__count">{{ c.count }}</span></a>{% else %}<button type="button" class="chip pf-city" data-city-slug="{{ c.city.slug }}" data-city-name="{{ c.city.name }}" data-city-count="{{ c.count }}" aria-pressed="false">{{ c.city.name }} <span class="chip__count">{{ c.count }}</span></button>{% endif %}</li>{% endfor %}
+      {% for c in cities %}<li data-city-item="{{ c.city.name|lower }}">{% if c.linked %}<a class="chip pf-city" href="{{ c.url }}" data-city-slug="{{ c.city.slug }}" data-city-name="{{ c.city.name }}" data-city-count="{{ c.count }}" data-city-url="{{ c.url }}">{{ c.city.name }} <span class="chip__count">{{ c.count }}</span></a>{% else %}<button type="button" class="chip pf-city" data-city-slug="{{ c.city.slug }}" data-city-name="{{ c.city.name }}" data-city-count="{{ c.count }}" aria-pressed="false">{{ c.city.name }} <span class="chip__count">{{ c.count }}</span></button>{% endif %}</li>{% endfor %}
     </ul>
     <p class="pf-empty pf-cities__empty" id="pf-cities-empty" hidden>{% translate "Aucune ville ne correspond à ta recherche." %}</p>
     <div class="pf-city-banner" id="pf-city-banner" role="status" aria-live="polite" hidden>
@@ -185,7 +185,7 @@
   <div class="pf-wrap">
     <h2 class="pf-kicker"><span class="pf-sq pf-sq--coral" aria-hidden="true"></span>{% translate "Métiers" %}</h2>
     <ul class="chips pf-chips" id="pf-combo-list">
-      {% for c in combos %}<li data-city-slug="{{ c.city.slug }}" data-trade-slug="{{ c.trade.plural_slug }}">{% if c.linked %}<a class="chip pf-combo" href="{{ c.url }}" data-city-slug="{{ c.city.slug }}" data-trade-slug="{{ c.trade.plural_slug }}" data-combo-label="{{ c.trade.plural_name }} à {{ c.city.name }}" aria-pressed="false">{% blocktranslate with plural=c.trade.plural_name city=c.city.name %}{{ plural }} à {{ city }}{% endblocktranslate %}</a>{% else %}<button type="button" class="chip pf-combo" data-city-slug="{{ c.city.slug }}" data-trade-slug="{{ c.trade.plural_slug }}" data-combo-label="{{ c.trade.plural_name }} à {{ c.city.name }}" aria-pressed="false">{% blocktranslate with plural=c.trade.plural_name city=c.city.name %}{{ plural }} à {{ city }}{% endblocktranslate %}</button>{% endif %}</li>{% endfor %}
+      {% for c in combos %}<li data-city-slug="{{ c.city.slug }}" data-trade-slug="{{ c.trade.plural_slug }}">{% if c.linked %}<a class="chip pf-combo" href="{{ c.url }}" data-city-slug="{{ c.city.slug }}" data-trade-slug="{{ c.trade.plural_slug }}" data-combo-label="{{ c.trade.plural_name }} à {{ c.city.name }}">{% blocktranslate with plural=c.trade.plural_name city=c.city.name %}{{ plural }} à {{ city }}{% endblocktranslate %}</a>{% else %}<button type="button" class="chip pf-combo" data-city-slug="{{ c.city.slug }}" data-trade-slug="{{ c.trade.plural_slug }}" data-combo-label="{{ c.trade.plural_name }} à {{ c.city.name }}" aria-pressed="false">{% blocktranslate with plural=c.trade.plural_name city=c.city.name %}{{ plural }} à {{ city }}{% endblocktranslate %}</button>{% endif %}</li>{% endfor %}
     </ul>
   </div>
 </section>

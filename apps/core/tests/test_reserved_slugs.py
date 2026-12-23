@@ -37,3 +37,10 @@ def test_seed_data_loaded():
 
     assert City.objects.filter(slug="douala").exists()
     assert Trade.objects.filter(slug="plombier", schema_type="Plumber").exists()
+
+
+@pytest.mark.django_db
+def test_favicon_ico_redirects_to_brand_icon(client):
+    response = client.get("/favicon.ico")
+    assert response.status_code == 302
+    assert response["Location"].endswith("img/brand/favicon-32.png")

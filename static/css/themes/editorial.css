@@ -2,7 +2,7 @@
    double frame, "N° 01" sections and a price list set like a menu. For fashion, law, prestige trades. */
 .t--editorial { --fs-display: clamp(3.4rem, 10.4vw, 9rem); --fs-h2: clamp(2.5rem, 6vw, 5.4rem); }
 .t--editorial h1, .t--editorial h2, .t--editorial h3 { font-weight: var(--f-head-weight); }
-.t-mast { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: .5rem; padding-block: .75rem; border-block: 1px solid var(--c-text); font: 650 .72rem/1.2 var(--f-body); letter-spacing: .22em; text-transform: uppercase; }
+.t-mast { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: .5rem; padding-block: .75rem; border-block: 1px solid var(--c-text); font: 650 .75rem/1.2 var(--f-body); letter-spacing: .22em; text-transform: uppercase; }
 .t-mast > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t-mast__mark { color: var(--c-accent-ink); flex: none; }
 .t--editorial .t-hero { padding-bottom: clamp(3rem, 7vw, 6rem); }

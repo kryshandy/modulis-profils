@@ -266,3 +266,39 @@ class TestReconciliation:
 
         assert result["reconciled"] == 1
         assert services.current_plan_code(profile) == Plan.Code.ESSENTIEL
+
+
+class TestSandboxDisabled:
+    def test_sandbox_provider_refused_outside_development(self, settings):
+        from apps.billing.providers import get_provider
+
+        settings.BILLING_SANDBOX_ENABLED = False
+        with pytest.raises(PaymentError):
+            get_provider("sandbox")
+
+    def test_sandbox_webhook_rejected_outside_development(self, client, settings):
+        settings.BILLING_SANDBOX_ENABLED = False
+        body, headers = _sign_webhook({"reference": "PAY-X", "status": "succeeded", "amount": 1, "currency": "XAF"})
+        response = client.post(
+            reverse("billing:webhook", args=["sandbox"]), body, content_type="application/json", **headers
+        )
+        assert response.status_code == 400
+
+
+class TestBillingDeployCheck:
+    def test_development_aids_are_errors_outside_debug(self, settings):
+        from apps.security.checks import billing_development_aids
+
+        settings.DEBUG = False
+        settings.BILLING_DEMO_MODE = True
+        settings.BILLING_SANDBOX_ENABLED = True
+        assert {e.id for e in billing_development_aids(None)} == {"security.E102", "security.E103"}
+        settings.BILLING_DEMO_MODE = settings.BILLING_SANDBOX_ENABLED = False
+        assert billing_development_aids(None) == []
+
+    def test_quiet_in_debug(self, settings):
+        from apps.security.checks import billing_development_aids
+
+        settings.DEBUG = True
+        settings.BILLING_DEMO_MODE = True
+        assert billing_development_aids(None) == []

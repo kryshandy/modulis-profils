@@ -73,6 +73,14 @@ def grant_plan(
     )
 
 
+def cancel_subscriptions(profile: Profile) -> int:
+    """Back to the free plan: cancel the active subscriptions (never a "free" subscription, which
+    would hide a paid one granted later with an earlier end date)."""
+    return profile.subscriptions.filter(status=Subscription.Status.ACTIVE, ends_at__gt=timezone.now()).update(
+        status=Subscription.Status.CANCELLED
+    )
+
+
 def expire_subscriptions() -> int:
     """Daily job: mark ended subscriptions as expired. Content is never deleted (back to free)."""
     return Subscription.objects.filter(status=Subscription.Status.ACTIVE, ends_at__lte=timezone.now()).update(

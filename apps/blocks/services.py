@@ -182,6 +182,15 @@ def is_renderable(block: PageBlock) -> bool:
     return all(data.get(name) for name in required)
 
 
+def block_labels(profile: Profile) -> dict[str, str]:
+    """Label of each of the pro's blocks by section key ("b<id>"): its title, else its type's name."""
+    labels = {}
+    for block in PageBlock.objects.filter(profile=profile):
+        block_type = block.block_type
+        labels[block.key] = (block.data or {}).get("title") or (str(block_type.label) if block_type else "")
+    return labels
+
+
 # --- CRUD -------------------------------------------------------------------------------------------
 
 

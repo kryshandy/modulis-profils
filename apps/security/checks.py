@@ -1,7 +1,7 @@
 """Production reminder: the evaluation super-admin (bootstrap_superadmin) must be deleted."""
 
 from django.conf import settings
-from django.core.checks import Warning, register
+from django.core.checks import Error, Warning, register
 from django.db import DatabaseError
 
 
@@ -27,3 +27,28 @@ def bootstrap_admin(app_configs, **kwargs):
             id="security.W101",
         )
     ]
+
+
+@register(deploy=True)
+def billing_development_aids(app_configs, **kwargs):
+    """A paid plan for free (demo switch) or a forgeable payment (sandbox) must never reach production."""
+    if settings.DEBUG:
+        return []
+    errors = []
+    if getattr(settings, "BILLING_DEMO_MODE", False):
+        errors.append(
+            Error(
+                "BILLING_DEMO_MODE est actif hors DEBUG : n'importe quel pro obtient une offre payante sans payer.",
+                hint="Retirez BILLING_DEMO_MODE du .env de production.",
+                id="security.E102",
+            )
+        )
+    if getattr(settings, "BILLING_SANDBOX_ENABLED", False):
+        errors.append(
+            Error(
+                "BILLING_SANDBOX_ENABLED est actif hors DEBUG : le simulateur accepte des paiements signés localement.",
+                hint="Retirez BILLING_SANDBOX_ENABLED du .env de production.",
+                id="security.E103",
+            )
+        )
+    return errors

@@ -162,7 +162,8 @@ CONTENT_SECURITY_POLICY = {
         "default-src": ["'self'"],
         "script-src": ["'self'"],
         "style-src": ["'self'"],
-        "img-src": ["'self'", "data:"],
+        # blob: lets the photo picker preview a file chosen on the device (URL.createObjectURL).
+        "img-src": ["'self'", "data:", "blob:"],
         "font-src": ["'self'"],
         "connect-src": ["'self'"],
         "frame-ancestors": ["'none'"],
@@ -287,6 +288,12 @@ LEGAL_COURT_CITY = env("LEGAL_COURT_CITY", default="Douala")
 # read-only here to show the last backup on the admin index. Empty = no backup status shown.
 BACKUP_STATUS_DIR = env("BACKUP_STATUS_DIR", default="")
 BACKUP_MAX_AGE_HOURS = env.int("BACKUP_MAX_AGE_HOURS", default=26)
+
+# Billing (Lot 8). Until a Mobile Money provider is wired, two development aids exist, both OFF
+# outside DEBUG: the "demo" plan switch in /espace/abonnement (grants a paid plan without payment)
+# and the local sandbox payment provider (trusts the status posted to its signed webhook).
+BILLING_DEMO_MODE = env.bool("BILLING_DEMO_MODE", default=DEBUG)
+BILLING_SANDBOX_ENABLED = env.bool("BILLING_SANDBOX_ENABLED", default=DEBUG)
 
 LOGGING = {
     "version": 1,

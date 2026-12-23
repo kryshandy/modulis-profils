@@ -3,7 +3,7 @@
    pro pages (profile.css, themes) are never affected. Server-rendered, no JS, CSP-safe, mobile first. */
 
 body.platform {
-  --pf-teal: #0A7F7D; --pf-aqua: #17BDBB; --pf-deep: #075E5E; --pf-coral: #FD6552;
+  --pf-teal: #087371; --pf-aqua: #17BDBB; --pf-deep: #075E5E; --pf-coral: #FD6552;
   --pf-paper: #EEF4F3; --pf-white: #FFFFFF; --pf-ink: #16242C; --pf-ink-2: #4A5A60; --pf-line: rgba(22, 36, 44, .14);
   --pf-forest: #063A39; --pf-forest-2: #0B4948; --pf-on-forest: #EAF6F5; --pf-mint: #9ED6D3; --pf-forest-line: rgba(234, 246, 245, .14);
   --pf-saffron: #FFB81C; --pf-cobalt: #2747E6; --pf-ink-fixed: #16242C; --pf-nav-bg: rgba(238, 244, 243, .84); --pf-mute: rgba(22, 36, 44, .3);
@@ -72,12 +72,23 @@ body.platform > main, body.platform > main.page { max-width: none; margin: 0; pa
 .platform .pf-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--pf-ink); min-height: 44px; margin-right: auto; }
 .platform .pf-brand__mark { width: 32px; height: auto; flex: none; display: block; }
 .platform .pf-brand__name { font-weight: 500; font-size: 1.02rem; letter-spacing: .24em; text-transform: uppercase; font-variation-settings: "wdth" 112; }
-.platform .pf-brand__tag { font-size: .78rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--pf-coral); color: var(--pf-ink); line-height: 1.2; }
+.platform .pf-brand__tag { font-size: .78rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--pf-coral); color: var(--pf-ink-fixed); line-height: 1.2; }
 .platform .pf-nav__links { display: none; gap: 4px; }
-.platform .pf-nav__links a { text-decoration: none; font-size: .95rem; font-weight: 550; padding: 10px 14px; border-radius: 999px; transition: background-color .3s; }
+.platform .pf-nav__links a { text-decoration: none; white-space: nowrap; font-size: .95rem; font-weight: 550; padding: 10px 14px; border-radius: 999px; transition: background-color .3s; }
 .platform .pf-nav__links a:hover { background: rgba(22, 36, 44, .07); }
-@media (max-width: 420px) { .platform .pf-brand__tag { display: none; } .platform .pf-brand__name { letter-spacing: .16em; } }
-@media (min-width: 900px) { .platform .pf-nav__links { display: flex; } }
+/* Small screens: the call to action never shrinks (its label was clipped at 320px) and nothing
+   overlaps (the wordmark ran under the theme toggle up to 430px): the brand gives way instead —
+   first the "Profils" tag, then the wordmark, kept for screen readers, the logo mark stays. */
+.platform .pf-nav__pill > .pf-btn { flex: none; }
+@media (max-width: 519px) { .platform .pf-brand__tag { display: none; } .platform .pf-brand__name { letter-spacing: .16em; } }
+@media (max-width: 439px) {
+  .platform .pf-brand__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 359px) {
+  .platform .pf-nav__pill > .pf-btn { padding-inline: .95em; }
+  .platform .pf-nav__pill > .pf-btn .pf-btn__dot { display: none; }
+}
+@media (min-width: 960px) { .platform .pf-nav__links { display: flex; } }
 
 /* Hero */
 .platform .pf-hero { position: relative; padding: clamp(40px, 8vw, 96px) 0 clamp(28px, 4vw, 48px); overflow: hidden; }

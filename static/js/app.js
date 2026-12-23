@@ -131,7 +131,9 @@
     var img = $("[data-preview-img]", picker);
     var empty = $("[data-preview-empty]", picker);
     if (img && window.URL) {
-      img.src = URL.createObjectURL(input.files[0]);
+      if (img.dataset.blobUrl) { URL.revokeObjectURL(img.dataset.blobUrl); }
+      img.dataset.blobUrl = URL.createObjectURL(input.files[0]);
+      img.src = img.dataset.blobUrl;
       img.hidden = false;
       if (empty) { empty.hidden = true; }
     }
