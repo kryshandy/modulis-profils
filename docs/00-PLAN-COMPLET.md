@@ -233,7 +233,7 @@ Une **page minimale est en ligne immédiatement**, mais reste en `noindex` tant 
 
 ```
 code inconnu                → 404 avec message clair + lien d'aide
-carte désactivée            → page « Carte désactivée » + lien vers le profil si encore public
+carte désactivée            → 410 : page « Carte désactivée » + lien vers le profil si encore public
 carte en stock ou vendue    → page d'activation :
       1. saisie du code d'activation (vérifié AVANT tout envoi de SMS) + défi Turnstile
       2. saisie du numéro → OTP

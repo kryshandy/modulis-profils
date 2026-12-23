@@ -103,7 +103,8 @@ def scan(request, code: str):
     profile = card.profile
     if card.status == Card.Status.DISABLED:
         public_profile = profile if profile and profile.is_publicly_visible else None
-        return _page(request, "cards/disabled.html", {"card": card, "profile": public_profile})
+        # 410: gone for good (lost, replaced or erased); the page still links to the profile if public.
+        return _page(request, "cards/disabled.html", {"card": card, "profile": public_profile}, status=410)
 
     # Active card.
     if profile is None or profile.status != Profile.Status.ACTIVE:

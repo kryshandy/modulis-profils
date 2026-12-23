@@ -61,7 +61,7 @@ class TestScan:
         profile = ProfileFactory()
         card = CardFactory(status=Card.Status.DISABLED, profile=profile, disabled_reason="lost")
         response = client.get(f"/c/{card.public_code}")
-        assert response.status_code == 200
+        assert response.status_code == 410  # gone for good, still a helpful page
         content = response.content.decode()
         assert "Carte désactivée" in content and f'href="/{profile.slug}"' in content
         _assert_protected(response)
