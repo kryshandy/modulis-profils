@@ -58,7 +58,7 @@
         <div class="tm-card__actions">
           <a class="btn btn--ghost btn--small" href="{% url 'themes:detail' t.code %}">{% icon "eye" %}<span>{% translate "Aperçu" %}</span></a>
           {% if c.locked %}
-          <a class="btn btn--small tm-lock" href="{% url 'dashboard:settings' %}#offre">{% translate "Débloquer" %}</a>
+          <a class="btn btn--small tm-lock" href="{% url 'dashboard:billing' %}">{% translate "Débloquer" %}</a>
           {% elif c.is_draft %}
           <a class="btn btn--primary btn--small" href="{% url 'themes:customize' %}">{% translate "Reprendre" %}</a>
           {% else %}

@@ -53,3 +53,21 @@ def test_jsonld_never_publishes_a_link_the_page_hides():
 
     assert data["sameAs"] == ["https://ok.exemple.cm/"]
     assert "hasMap" not in data
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("url", ["https://[abc/x", "https://[::1", "https://exemple.cm:99999/"])
+def test_blocks_and_dashboard_forms_reject_malformed_urls_without_500(url):
+    from apps.blocks.services import clean_https_url as clean_block_url
+    from apps.dashboard.forms import ContactForm, LinkForm
+
+    with pytest.raises(ValidationError):
+        clean_block_url(url)
+
+    contact_form = ContactForm(data={"whatsapp": "+237690000001", "maps_url": url})
+    assert not contact_form.is_valid()
+    assert "maps_url" in contact_form.errors
+
+    link_form = LinkForm(data={"kind": "website", "url": url})
+    assert not link_form.is_valid()
+    assert "url" in link_form.errors

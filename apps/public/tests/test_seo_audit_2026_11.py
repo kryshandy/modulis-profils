@@ -452,6 +452,15 @@ def test_seo_audit_crawl_clean_site(settings):
     assert "aucune erreur" in text
 
 
+def test_seo_audit_crawl_handles_site_url_with_port(settings):
+    settings.SITE_URL = "http://localhost:8000"
+    settings.ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+    fill_directory(settings)
+    out = StringIO()
+    call_command("seo_audit", "--crawl", stdout=out)
+    assert "0 erreur(s)" in out.getvalue()
+
+
 def test_seo_audit_crawl_below_threshold_is_coherent():
     indexable_profile()
     out = StringIO()

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from urllib.parse import urlsplit
 
 from django import forms
 from django.conf import settings
@@ -13,7 +12,7 @@ from apps.accounts.forms import ChannelChoiceMixin, channel_field
 from apps.accounts.services import InvalidPhone, normalize_phone
 from apps.core.models import City, Trade
 from apps.profiles.models import Profile, ProfileLink, ProfileService
-from apps.profiles.services import OPENING_DAYS, TIME_RE
+from apps.profiles.services import OPENING_DAYS, TIME_RE, clean_https_url
 
 from .services import COVER_COLORS
 
@@ -268,10 +267,7 @@ class ContactForm(forms.ModelForm):
         return _clean_phone(self.cleaned_data.get("phone_public"))
 
     def clean_maps_url(self):
-        url = (self.cleaned_data.get("maps_url") or "").strip()
-        if url and urlsplit(url).scheme != "https":
-            raise forms.ValidationError(_("Le lien doit commencer par https://"))
-        return url
+        return clean_https_url(self.cleaned_data.get("maps_url"), max_length=200, allow_empty=True)
 
     def _clean_coordinate(self, name):
         value = self.cleaned_data.get(name)
@@ -437,11 +433,7 @@ class LinkForm(forms.ModelForm):
         labels = {"kind": _("Type de lien")}
 
     def clean_url(self):
-        url = (self.cleaned_data.get("url") or "").strip()
-        parts = urlsplit(url)
-        if parts.scheme != "https" or not parts.netloc:
-            raise forms.ValidationError(_("Le lien doit commencer par https://"))
-        return url
+        return clean_https_url(self.cleaned_data.get("url"), max_length=300, allow_empty=False)
 
 
 class AppearanceForm(forms.ModelForm):

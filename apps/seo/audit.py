@@ -17,7 +17,7 @@ from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
 from django.conf import settings
-from django.http.request import validate_host
+from django.http.request import split_domain_port, validate_host
 from django.test import Client
 from django.urls import reverse
 
@@ -109,10 +109,20 @@ class Crawler:
         self._status: dict[str, int] = {}
         self._robots: dict[str, str] = {}
 
+    def _request_host(self) -> str | None:
+        domain, _port = split_domain_port(self.host)
+        if domain and validate_host(domain, settings.ALLOWED_HOSTS):
+            return self.host
+        for candidate in settings.ALLOWED_HOSTS:
+            if candidate and candidate != "*":
+                return candidate.lstrip(".")
+        return None
+
     # --- fetching ----------------------------------------------------------------------------
 
     def fetch(self, path: str):
-        extra = {"HTTP_HOST": self.host} if validate_host(self.host, settings.ALLOWED_HOSTS) else {}
+        host = self._request_host()
+        extra = {"HTTP_HOST": host} if host else {}
         response = self.client.get(path, secure=self.secure, **extra)  # canonical host when it is served
         self._status[path] = response.status_code
         if response.status_code == 200 and "html" in response.get("Content-Type", ""):

@@ -74,93 +74,109 @@ while queue and len(seen) < 400:
 
 # --- Pro space (logged-in demo pro) --------------------------------------------------------------
 pro_profile = Profile.objects.filter(status="active").order_by("id").first()
-from apps.legal.conf import LEGAL_VERSION  # noqa: E402
+if pro_profile is not None:
+    from apps.legal.conf import LEGAL_VERSION
 
-_old = (pro_profile.user.terms_version, pro_profile.user.terms_accepted_at)
-User.objects.filter(pk=pro_profile.user.pk).update(terms_version=LEGAL_VERSION)
-pro = Client(raise_request_exception=False)
-pro.force_login(pro_profile.user)
-pro_urls = [
-    "/espace/",
-    "/espace/conditions",
-    "/espace/parametres",
-    "/espace/parametres/mes-donnees",
-    "/espace/partager",
-    "/espace/partager/affiche",
-    "/espace/cartes",
-    "/espace/statistiques",
-    "/espace/aide",
-    "/espace/modeles/",
-]
-for sec in [
-    "identite",
-    "contact",
-    "presentation",
-    "prestations",
-    "galerie",
-    "liens",
-    "horaires",
-    "apparence",
-]:
-    pro_urls.append(f"/espace/page/{sec}")
-for step in ["nom", "metier", "photo", "contact", "fin"]:
-    pro_urls.append(f"/espace/bienvenue/{step}")
-pseen = set()
-pq = list(pro_urls)
-while pq and len(pseen) < 200:
-    url = pq.pop(0)
-    if url in pseen:
-        continue
-    pseen.add(url)
-    r = hit(pro, url, "pro")
-    for link in links(r):
-        if link.startswith("/espace/") and "deconnexion" not in link and "supprimer" not in link and link not in pseen:
-            pq.append(link)
-
-User.objects.filter(pk=pro_profile.user.pk).update(terms_version=_old[0], terms_accepted_at=_old[1])
+    _old = (pro_profile.user.terms_version, pro_profile.user.terms_accepted_at)
+    User.objects.filter(pk=pro_profile.user.pk).update(terms_version=LEGAL_VERSION)
+    try:
+        pro = Client(raise_request_exception=False)
+        pro.force_login(pro_profile.user)
+        pro_urls = [
+            "/espace/",
+            "/espace/conditions",
+            "/espace/parametres",
+            "/espace/parametres/mes-donnees",
+            "/espace/partager",
+            "/espace/partager/affiche",
+            "/espace/cartes",
+            "/espace/statistiques",
+            "/espace/aide",
+            "/espace/modeles/",
+        ]
+        for sec in [
+            "identite",
+            "contact",
+            "presentation",
+            "prestations",
+            "galerie",
+            "liens",
+            "horaires",
+            "apparence",
+        ]:
+            pro_urls.append(f"/espace/page/{sec}")
+        for step in ["nom", "metier", "photo", "contact", "fin"]:
+            pro_urls.append(f"/espace/bienvenue/{step}")
+        pseen = set()
+        pq = list(pro_urls)
+        while pq and len(pseen) < 200:
+            url = pq.pop(0)
+            if url in pseen:
+                continue
+            pseen.add(url)
+            r = hit(pro, url, "pro")
+            for link in links(r):
+                if (
+                    link.startswith("/espace/")
+                    and "deconnexion" not in link
+                    and "supprimer" not in link
+                    and link not in pseen
+                ):
+                    pq.append(link)
+    finally:
+        User.objects.filter(pk=pro_profile.user.pk).update(terms_version=_old[0], terms_accepted_at=_old[1])
 redirects = [(u, r["Location"]) for (lab, u, c, n, r) in results if lab == "pro" and c == 302]
 print("PRO 302:", redirects)
 
 # --- Admin (superuser with verified 2FA) ---------------------------------------------------------
 su = User.objects.filter(is_superuser=True, is_active=True).order_by("id").first()
-device = TOTPDevice.objects.filter(user=su, confirmed=True).first()
-adm = Client(raise_request_exception=False)
-adm.force_login(su)
-if device:
-    s = adm.session
-    s[DEVICE_ID_SESSION_KEY] = device.persistent_id
-    s.save()
-from django.conf import settings  # noqa: E402
+device = None
+if su is not None:
+    device = TOTPDevice.objects.filter(user=su, confirmed=True).first()
+    temp_device = None
+    if device is None:
+        temp_device = TOTPDevice.objects.create(user=su, name="check-pages-temp", confirmed=True)
+        device = temp_device
+    try:
+        adm = Client(raise_request_exception=False)
+        adm.force_login(su)
+        s = adm.session
+        s[DEVICE_ID_SESSION_KEY] = device.persistent_id
+        s.save()
+        from django.conf import settings
 
-base = "/" + settings.ADMIN_URL
-hit(adm, base, "admin")
-for model, model_admin in admin.site._registry.items():
-    meta = model._meta
-    try:
-        cl = reverse(f"admin:{meta.app_label}_{meta.model_name}_changelist")
-    except NoReverseMatch:
-        continue
-    hit(adm, cl, "admin")
-    hit(adm, cl + "?q=a", "admin-search")
-    fake = type("R", (), {"user": su, "method": "GET", "GET": {}, "path": cl})()
-    try:
-        can_add = model_admin.has_add_permission(fake)
-    except Exception:  # a ModelAdmin that needs a real request: test the page anyway
-        can_add = True
-    if can_add:  # read-only models (journal, codes, stats…) have no "add" page on purpose
-        with contextlib.suppress(NoReverseMatch):
-            hit(adm, reverse(f"admin:{meta.app_label}_{meta.model_name}_add"), "admin")
-    obj = model._default_manager.order_by("-pk").first()
-    if obj is not None:
-        try:
-            hit(adm, reverse(f"admin:{meta.app_label}_{meta.model_name}_change", args=[obj.pk]), "admin")
-            hit(adm, reverse(f"admin:{meta.app_label}_{meta.model_name}_history", args=[obj.pk]), "admin")
-        except NoReverseMatch:
-            pass
-r = hit(adm, base, "admin")
-for link in set(links(r)):
-    if link.startswith(base) and "logout" not in link and "delete" not in link:
-        hit(adm, link, "admin-link")
+        base = "/" + settings.ADMIN_URL
+        hit(adm, base, "admin")
+        for model, model_admin in admin.site._registry.items():
+            meta = model._meta
+            try:
+                cl = reverse(f"admin:{meta.app_label}_{meta.model_name}_changelist")
+            except NoReverseMatch:
+                continue
+            hit(adm, cl, "admin")
+            hit(adm, cl + "?q=a", "admin-search")
+            fake = type("R", (), {"user": su, "method": "GET", "GET": {}, "path": cl})()
+            try:
+                can_add = model_admin.has_add_permission(fake)
+            except Exception:  # a ModelAdmin that needs a real request: test the page anyway
+                can_add = True
+            if can_add:  # read-only models (journal, codes, stats…) have no "add" page on purpose
+                with contextlib.suppress(NoReverseMatch):
+                    hit(adm, reverse(f"admin:{meta.app_label}_{meta.model_name}_add"), "admin")
+            obj = model._default_manager.order_by("-pk").first()
+            if obj is not None:
+                try:
+                    hit(adm, reverse(f"admin:{meta.app_label}_{meta.model_name}_change", args=[obj.pk]), "admin")
+                    hit(adm, reverse(f"admin:{meta.app_label}_{meta.model_name}_history", args=[obj.pk]), "admin")
+                except NoReverseMatch:
+                    pass
+        r = hit(adm, base, "admin")
+        for link in set(links(r)):
+            if link.startswith(base) and "logout" not in link and "delete" not in link:
+                hit(adm, link, "admin-link")
+    finally:
+        if temp_device is not None:
+            temp_device.delete()
 
 bad = [x for x in results if x[2] == "EXC" or (isinstance(x[2], int) and x[2] >= 500)]
 odd = [x for x in results if isinstance(x[2], int) and x[2] in (400, 403, 404, 405) and x[0] != "public"]

@@ -269,6 +269,8 @@ def test_import_via_pasted_json_and_xss_rejected(client, pro):
     lib_html = client.get(reverse("themes:my_templates")).content.decode()
     assert "<script>x</script>" not in lib_html
     assert "&lt;script&gt;x&lt;/script&gt;" in lib_html
+    assert "Éditorial — serif magazine" in lib_html
+    assert ">editorial<" not in lib_html
 
 
 def test_share_code_privacy_and_anti_idor(client, pro):
@@ -328,6 +330,17 @@ def test_user_template_quota_and_feature_toggle(client, pro):
 def test_reserved_theme_codes_include_custom_template_routes():
     assert {"importer", "exporter", "mes-modeles"} <= services.RESERVED_CODES
     assert not {t.code for t in Theme.objects.all()} & services.RESERVED_CODES
+
+
+def test_locked_premium_theme_links_point_to_billing(client, pro):
+    premium_theme = Theme.objects.filter(is_active=True, is_premium=True).first()
+    assert premium_theme is not None
+    billing_url = reverse("dashboard:billing")
+
+    for url in (reverse("themes:gallery"), reverse("themes:detail", args=[premium_theme.code])):
+        html = client.get(url).content.decode()
+        assert billing_url in html
+        assert "#offre" not in html
 
 
 # --- dev validation management command --------------------------------------------------------

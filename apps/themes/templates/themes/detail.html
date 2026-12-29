@@ -19,7 +19,7 @@
       {% if not enabled %}
         <p class="alert alert--warning">{% translate "Le choix des modèles est momentanément indisponible." %}</p>
       {% elif locked %}
-        <a class="btn btn--primary" href="{% url 'dashboard:settings' %}#offre">{% icon "sparkle" %}<span>{% translate "Débloquer avec Essentiel" %}</span></a>
+        <a class="btn btn--primary" href="{% url 'dashboard:billing' %}">{% icon "sparkle" %}<span>{% translate "Débloquer avec Essentiel" %}</span></a>
         <p class="small muted">{% translate "Ce modèle est inclus dans les offres Essentiel et Pro." %}</p>
       {% else %}
         <form method="post" action="{% url 'themes:use' theme.code %}">{% csrf_token %}

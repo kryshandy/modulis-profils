@@ -361,7 +361,11 @@ def my_templates(request):
                     _("Modèle « %(name)s » enregistré (code : %(code)s).") % {"name": tpl.name, "code": tpl.share_code},
                 )
                 return redirect("themes:my_templates")
-    templates = list(UserTemplate.objects.filter(owner=request.user))
+    layout_labels = dict(Theme.Layout.choices)
+    templates = [
+        {"obj": tpl, "layout_label": layout_labels.get((tpl.manifest or {}).get("layout"), "—")}
+        for tpl in UserTemplate.objects.filter(owner=request.user)
+    ]
     pt = services.settings_for(profile)
     context = {
         "enabled": enabled,

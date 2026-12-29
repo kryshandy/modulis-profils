@@ -22,6 +22,7 @@ from django.utils.translation import gettext as _
 from apps.profiles import images
 from apps.profiles.models import Profile
 from apps.profiles.services import _delete_files_on_commit, _lock_profile, refresh_seo_state
+from apps.profiles.services import clean_https_url as _clean_https_url
 
 from .models import BlockImage, PageBlock
 from .registry import (
@@ -54,13 +55,7 @@ def clean_paragraphs(value) -> str:
 
 
 def clean_https_url(value: str) -> str:
-    url = (value or "").strip()
-    if not url:
-        return ""
-    parts = urlsplit(url)
-    if parts.scheme != "https" or not parts.netloc or len(url) > 300 or any(c.isspace() for c in url):
-        raise ValidationError(_("Le lien doit commencer par https://"))
-    return url
+    return _clean_https_url(value, max_length=300, allow_empty=True)
 
 
 def parse_video(value: str) -> dict:

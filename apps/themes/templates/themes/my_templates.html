@@ -46,11 +46,11 @@
   <section aria-labelledby="tm-list-title">
     <h2 class="h3" id="tm-list-title">{% blocktranslate with count=templates|length max=max_templates %}Modèles enregistrés ({{ count }} / {{ max }}){% endblocktranslate %}</h2>
     <ul class="tm-lib-grid">
-      {% for tpl in templates %}
+      {% for item in templates %}{% with tpl=item.obj %}
       <li class="tm-card tm-lib-card">
         <div class="tm-card__body">
           <div class="tm-card__badges">
-            <span class="tm-badge">{{ tpl.manifest.layout|default:"—" }}</span>
+            <span class="tm-badge">{{ item.layout_label }}</span>
             {% if tpl.is_shared %}<span class="tm-badge tm-badge--current">{% translate "Partagé" %}</span>{% else %}<span class="tm-badge tm-badge--cat">{% translate "Privé" %}</span>{% endif %}
           </div>
           <h3 class="tm-card__name">{{ tpl.name }}</h3>
@@ -82,7 +82,7 @@
           </div>
         </div>
       </li>
-      {% empty %}
+      {% endwith %}{% empty %}
       <li class="empty card">{% translate "Tu n'as encore aucun modèle enregistré. Personnalise un modèle puis enregistre-le ici." %}</li>
       {% endfor %}
     </ul>
