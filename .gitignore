@@ -12,6 +12,7 @@ htmlcov/
 
 # Django
 /media/
+/.local-media/
 /staticfiles/
 *.sqlite3
 huey*.db

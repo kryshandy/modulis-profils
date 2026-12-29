@@ -6,8 +6,9 @@
 VENV ?= $(HOME)/.venvs/modulis-profils
 PY := $(VENV)/bin/python
 COMPOSE := docker compose
+LOCAL_SETTINGS ?= config.settings.local
 
-.PHONY: help venv install lint fmt test cov check migrations migrate run seed-demo up up-force down logs dtest dshell dmanage admin superadmin pages backup backup-list backup-verify restore backup-repo
+.PHONY: help venv install lint fmt test cov check migrations migrate run seed-demo shell local-admin local-pages up up-force down logs dtest dshell dmanage admin superadmin pages backup backup-list backup-verify restore backup-repo
 
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -37,16 +38,26 @@ check: lint ## Vérification complète avant commit
 	$(VENV)/bin/pytest --cov --cov-fail-under=80
 
 migrations: ## Crée les migrations
-	$(PY) manage.py makemigrations
+	DJANGO_SETTINGS_MODULE=$(LOCAL_SETTINGS) $(PY) manage.py makemigrations
 
 migrate: ## Applique les migrations (venv)
-	$(PY) manage.py migrate
+	DJANGO_SETTINGS_MODULE=$(LOCAL_SETTINGS) $(PY) manage.py migrate
 
 run: ## Serveur de dev sans Docker (SQLite)
-	$(PY) manage.py runserver 0.0.0.0:8000
+	DJANGO_SETTINGS_MODULE=$(LOCAL_SETTINGS) $(PY) manage.py migrate --noinput
+	DJANGO_SETTINGS_MODULE=$(LOCAL_SETTINGS) $(PY) manage.py runserver 0.0.0.0:8000
 
 seed-demo: ## Données de démonstration (profils, lot de cartes)
-	$(PY) manage.py seed_demo
+	DJANGO_SETTINGS_MODULE=$(LOCAL_SETTINGS) $(PY) manage.py seed_demo
+
+shell: ## Shell Django (venv, SQLite)
+	DJANGO_SETTINGS_MODULE=$(LOCAL_SETTINGS) $(PY) manage.py shell
+
+local-admin: ## Crée un compte de l'équipe (venv, SQLite)
+	DJANGO_SETTINGS_MODULE=$(LOCAL_SETTINGS) $(PY) manage.py create_staff
+
+local-pages: ## Parcours de toutes les pages (venv, SQLite)
+	DJANGO_SETTINGS_MODULE=$(LOCAL_SETTINGS) $(PY) manage.py shell < scripts/check_pages.py
 
 up: ## Docker : démarre web + worker + postgres + redis + sauvegardes (sauvegarde avant reconstruction)
 	@if $(COMPOSE) ps --status running --services 2>/dev/null | grep -qx db; then 		echo "→ Sauvegarde de sécurité avant reconstruction…"; 		$(COMPOSE) run --rm --build backup backup.sh manual avant-build >/dev/null || { echo "Sauvegarde impossible : reconstruction annulée (make up-force pour passer outre)"; exit 1; }; 	fi
@@ -64,7 +75,7 @@ logs: ## Docker : journaux (les SMS de dev s'affichent ici)
 
 dtest: ## Docker : tests sur PostgreSQL (base de test dédiée)
 	$(COMPOSE) run --rm -e DJANGO_SETTINGS_MODULE=config.settings.test \
-		-e TEST_DATABASE_URL=postgres://modulis:modulis@db:5432/modulis_profils_test web pytest -p no:cacheprovider --create-db
+		-e TEST_DATABASE_URL=postgres://modulis:modulis@db:5432/modulis_profils_test web pytest --create-db
 
 dshell: ## Docker : shell Django
 	$(COMPOSE) exec web python manage.py shell
