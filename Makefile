@@ -63,7 +63,7 @@ logs: ## Docker : journaux (les SMS de dev s'affichent ici)
 	$(COMPOSE) logs -f web worker
 
 dtest: ## Docker : tests sur PostgreSQL (base de test dédiée)
-	$(COMPOSE) run --rm -e DJANGO_SETTINGS_MODULE=config.settings.test \
+	$(COMPOSE) run --rm -e DJANGO_SETTINGS_MODULE=config.settings.test -e RUN_MIGRATIONS=0 \
 		-e TEST_DATABASE_URL=postgres://modulis:modulis@db:5432/modulis_profils_test web pytest -p no:cacheprovider --create-db
 
 dshell: ## Docker : shell Django

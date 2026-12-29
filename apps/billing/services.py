@@ -132,7 +132,13 @@ def initiate_payment(
 def confirm_payment(reference: str, provider_reference: str = "", payload: dict | None = None) -> Payment:
     """Idempotently confirm a payment after locking its row and verifying its status with the provider."""
     try:
-        payment = Payment.objects.select_for_update().select_related("profile", "plan").get(reference=reference)
+        # Lock the payment and its profile (two payments of one profile must not grant from the same end
+        # date). Not `plan`: PostgreSQL refuses FOR UPDATE on the nullable side of an outer join.
+        payment = (
+            Payment.objects.select_for_update(of=("self", "profile"))
+            .select_related("profile", "plan")
+            .get(reference=reference)
+        )
     except Payment.DoesNotExist as exc:
         raise PaymentError(_("Paiement introuvable.")) from exc
 

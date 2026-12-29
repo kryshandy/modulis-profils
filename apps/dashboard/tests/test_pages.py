@@ -121,10 +121,31 @@ class TestCards:
 
     def test_report_lost(self, logged_client, profile):
         card = CardFactory(status=Card.Status.ACTIVE, profile=profile)
-        logged_client.post(reverse("dashboard:card_lost", args=[card.pk]))
+        mark_recently_verified(logged_client, profile.user)
+        response = logged_client.post(reverse("dashboard:card_lost", args=[card.pk]))
+        assert response.status_code == 302
+        assert response.url == reverse("dashboard:cards")
         card.refresh_from_db()
         assert card.status == Card.Status.DISABLED
         assert card.disabled_reason == "lost"
+
+    def test_report_lost_requires_recent_phone_proof(self, logged_client, profile):
+        """A stolen session alone must not disable a printed card for good."""
+        card = CardFactory(status=Card.Status.ACTIVE, profile=profile)
+        response = logged_client.post(reverse("dashboard:card_lost", args=[card.pk]))
+        assert response.status_code == 302
+        assert response.url == reverse("dashboard:reauth")
+        assert logged_client.session["reauth_next"] == reverse("dashboard:cards")
+        card.refresh_from_db()
+        assert card.status == Card.Status.ACTIVE
+
+    def test_report_lost_with_stale_proof_asks_again(self, logged_client, profile, settings):
+        card = CardFactory(status=Card.Status.ACTIVE, profile=profile)
+        mark_recently_verified(logged_client, profile.user, age=settings.REAUTH_MAX_AGE_SECONDS + 1)
+        response = logged_client.post(reverse("dashboard:card_lost", args=[card.pk]))
+        assert response.url == reverse("dashboard:reauth")
+        card.refresh_from_db()
+        assert card.status == Card.Status.ACTIVE
 
 
 class TestSettings:

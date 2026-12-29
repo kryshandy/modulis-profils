@@ -93,6 +93,25 @@ class TestSettingsDelete:
         assert _delete(logged_client, profile)["Location"] == reverse("dashboard:login")
 
 
+class TestCardLost:
+    """Disabling a card is final: same fresh proof as an erasure, then back to the cards screen."""
+
+    def test_full_flow_code_then_disable(self, logged_client, profile, sms_outbox, django_capture_on_commit_callbacks):
+        card = CardFactory(status=Card.Status.ACTIVE, profile=profile)
+        url = reverse("dashboard:card_lost", args=[card.pk])
+        assert logged_client.post(url)["Location"] == REAUTH_URL
+        page = logged_client.get(REAUTH_URL).content.decode()
+        assert "action définitive" in page and "supprimer des données" not in page
+        card.refresh_from_db()
+        assert card.status == Card.Status.ACTIVE
+        response = _send_and_verify(logged_client, sms_outbox, django_capture_on_commit_callbacks)
+        assert response["Location"] == reverse("dashboard:cards")
+        assert logged_client.post(url)["Location"] == reverse("dashboard:cards")
+        card.refresh_from_db()
+        assert card.status == Card.Status.DISABLED
+        assert card.disabled_reason == "lost"
+
+
 class TestLoginGivesProof:
     def test_login_code_counts_as_recent_proof(self, client, sms_outbox, django_capture_on_commit_callbacks):
         profile = ProfileFactory(user__phone="+237690000044")

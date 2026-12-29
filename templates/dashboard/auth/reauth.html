@@ -9,7 +9,7 @@
 {% block auth_content %}
 <h1 class="h1">{% translate "Confirme que c'est bien toi" %}</h1>
 {% if not sent %}
-  <p class="lead">{% blocktranslate with phone=phone_display %}Tu t'apprêtes à supprimer des données pour toujours. Pour vérifier que c'est bien toi, on va envoyer un code au <strong class="nowrap">{{ phone }}</strong>.{% endblocktranslate %}</p>
+  <p class="lead">{% blocktranslate with phone=phone_display %}Tu t'apprêtes à faire une action définitive. Pour vérifier que c'est bien toi, on va envoyer un code au <strong class="nowrap">{{ phone }}</strong>.{% endblocktranslate %}</p>
   {% if error %}<p class="alert alert--error" role="alert">{{ error }}</p>{% endif %}
   {% if can_send %}
   <form method="post" class="stack" novalidate data-channel-form>
@@ -61,7 +61,7 @@
   <p class="small muted">{% if channel.code == "whatsapp" %}{% translate "Le message WhatsApp arrive en quelques secondes. Le code expire au bout de 5 minutes." %}{% else %}{% translate "Le SMS peut mettre jusqu'à une minute à arriver. Le code expire au bout de 5 minutes." %}{% endif %}</p>
 {% endif %}
 {% if support_whatsapp and error or support_whatsapp and not can_send %}
-<p class="small muted">{% translate "Tu n'arrives pas à recevoir de code ? Le support peut supprimer ta page ou ton compte après avoir vérifié ton identité." %}
+<p class="small muted">{% translate "Tu n'arrives pas à recevoir de code ? Le support peut t'aider après avoir vérifié ton identité." %}
   <a href="https://wa.me/{{ support_whatsapp }}" target="_blank" rel="noopener">{% translate "Écrire au support" %}</a></p>
 {% endif %}
 <p><a class="btn btn--link" href="{{ cancel_url }}">{% translate "Annuler et revenir en arrière" %}</a></p>

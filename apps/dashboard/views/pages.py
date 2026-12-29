@@ -167,6 +167,12 @@ def card_link(request):
 @require_POST
 def card_lost(request, pk: int):
     card = get_object_or_404(request.profile.cards, pk=pk)  # only cards of the user's own profile
+    if not reauth.is_recently_verified(request):  # disabling is final: a stolen session alone must not do it
+        return reauth.redirect_to_reauth(
+            request,
+            reverse("dashboard:cards"),
+            _("Pour ta sécurité, confirme que c'est bien toi avec un code avant de désactiver une carte."),
+        )
     try:
         disable_card(card, "lost")
     except CardError as exc:

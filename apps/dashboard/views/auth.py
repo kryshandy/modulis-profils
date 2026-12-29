@@ -257,12 +257,12 @@ def _reauth_wait(request) -> int:
 
 
 def _finish_reauth(request) -> str:
-    """Record the fresh proof and return where to go back (the erasure confirmation)."""
+    """Record the fresh proof and return where to go back (the irreversible action to confirm)."""
     nxt = _reauth_next(request)
     reauth.mark_verified(request)
     for key in (reauth.SESSION_NEXT, REAUTH_SENT_AT, REAUTH_CHANNEL, REAUTH_AUTOSTART):
         request.session.pop(key, None)
-    messages.success(request, _("C'est bien toi ✓ Tu peux maintenant confirmer la suppression."))
+    messages.success(request, _("C'est bien toi ✓ Tu peux maintenant confirmer ton action."))
     return nxt
 
 
