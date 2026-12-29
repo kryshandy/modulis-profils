@@ -108,6 +108,8 @@
 
 .tm-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: var(--space-2); }
 .tm-options--row { grid-template-columns: repeat(3, 1fr); }
+.tm-options--auto { grid-template-columns: repeat(auto-fit, minmax(7.25rem, 1fr)); }
+.tm-reset-form { margin-top: var(--space-2); text-align: center; }
 .tm-option__box img { display: block; width: 72px; height: 54px; }
 .tm-font-sample { font-size: 1.7rem; line-height: 1.1; font-weight: 800; color: var(--color-ink); }
 .tm-font--archivo { font-family: "Archivo", system-ui, sans-serif; }

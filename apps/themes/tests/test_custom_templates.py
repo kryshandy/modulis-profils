@@ -196,6 +196,10 @@ def test_style_options_saved_in_customizer_and_rendered_on_public_page(client, p
             "opt_density": "airy",
             "opt_service_card": "lined",
             "opt_gallery_grid": "tiles",
+            "opt_bg_pattern": "grid",
+            "opt_button_style": "offset",
+            "opt_photo_frame": "arch",
+            "opt_hero_accent": "minimal",
             "order": list(services.SECTION_KEYS),
             "visible_contact": "on",
         },
@@ -203,11 +207,23 @@ def test_style_options_saved_in_customizer_and_rendered_on_public_page(client, p
     )
     assert response.status_code == 200 and response.json()["ok"]
     draft_preview = client.get(response.json()["preview_url"]).content.decode()
-    assert "t-dens--airy t-srv--lined t-gal--tiles" in draft_preview
+    assert (
+        "t-dens--airy t-srv--lined t-gal--tiles t-bg--grid t-btn--offset t-frame--arch t-hero--minimal"
+    ) in draft_preview
     client.post(reverse("themes:publish"))
     live_html = client.get(f"/{pro.slug}").content.decode()
-    assert "t-dens--airy t-srv--lined t-gal--tiles" in live_html
+    assert (
+        "t-dens--airy t-srv--lined t-gal--tiles t-bg--grid t-btn--offset t-frame--arch t-hero--minimal"
+    ) in live_html
     assert " style=" not in live_html
+
+
+def test_legacy_v1_manifest_with_minimal_style_options_still_validates():
+    minimal = valid_manifest(style_options={"density": "compact", "service_card": "card", "gallery_grid": "uniform"})
+    clean = manifest.validate_manifest(minimal)
+    assert clean["style_options"]["density"] == "compact"
+    assert clean["style_options"]["bg_pattern"] == "plain"
+    assert clean["style_options"]["button_style"] == "solid"
 
 
 # --- export / import / library / anti-IDOR ----------------------------------------------------

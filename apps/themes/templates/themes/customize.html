@@ -15,13 +15,23 @@
 
   <a class="btn btn--ghost btn--small tm-jump-preview" href="#tm-preview">{% icon "eye" %}<span>{% translate "Voir l'aperçu en direct" %}</span></a>
 
+  <nav class="tm-filter" aria-label="{% translate 'Sections du studio' %}">
+    <ul class="tm-chips">
+      <li><a class="tm-chip" href="#sec-couleurs">{% translate "Couleurs" %}</a></li>
+      <li><a class="tm-chip" href="#sec-typo">{% translate "Typographie & Angles" %}</a></li>
+      <li><a class="tm-chip" href="#sec-entete">{% translate "En-tête" %}</a></li>
+      <li><a class="tm-chip" href="#sec-styles">{% translate "Styles uniques" %}</a></li>
+      <li><a class="tm-chip" href="#sec-sections">{% translate "Sections & Bouton" %}</a></li>
+    </ul>
+  </nav>
+
   <div class="tm-studio">
     <form class="tm-editor" method="post" action="{% url 'themes:customize' %}" data-theme-editor novalidate>
       {% csrf_token %}
       {# Default button for the Enter key (otherwise the first enabled "move" arrow would be used). #}
       <button class="tm-default-submit" type="submit" tabindex="-1" aria-hidden="true">{% translate "Enregistrer" %}</button>
 
-      <fieldset class="tm-field card">
+      <fieldset class="tm-field card" id="sec-couleurs">
         <legend class="tm-field__title">{% translate "Couleurs" %}</legend>
         <p class="small muted">{% translate "Les textes sont ajustés automatiquement pour rester lisibles." %}</p>
         <div class="tm-presets">
@@ -64,7 +74,7 @@
         </div>
       </fieldset>
 
-      <fieldset class="tm-field card">
+      <fieldset class="tm-field card" id="sec-typo">
         <legend class="tm-field__title">{% translate "Typographie" %}</legend>
         <div class="tm-options tm-options--fonts">
           {% for code, label in fonts %}
@@ -76,7 +86,7 @@
         </div>
       </fieldset>
 
-      <fieldset class="tm-field card">
+      <fieldset class="tm-field card" id="sec-entete">
         <legend class="tm-field__title">{% translate "En-tête de la page" %}</legend>
         <div class="tm-options">
           {% for code, label in layouts %}
@@ -100,16 +110,17 @@
         </div>
       </fieldset>
 
-      <fieldset class="tm-field card">
-        <legend class="tm-field__title">{% translate "Options de style" %}</legend>
+      <fieldset class="tm-field card" id="sec-styles">
+        <legend class="tm-field__title">{% translate "Signature visuelle et options" %}</legend>
+        <p class="small muted">{% translate "Rends ta page unique : ambiance d'arrière-plan, forme des boutons, cadrage photo et rythme des sections." %}</p>
         <div class="tm-style-groups">
-          {% for opt_key, opt_label, opt_choices in style_option_groups %}
+          {% for opt_key, opt_label, opt_selected, opt_choices in style_option_groups %}
           <div class="tm-style-group">
             <p class="form-field__label">{{ opt_label }}</p>
-            <div class="tm-options tm-options--row">
+            <div class="tm-options tm-options--auto">
               {% for code, label in opt_choices %}
               <label class="tm-option">
-                <input type="radio" name="opt_{{ opt_key }}" value="{{ code }}"{% if opt_key == "density" and style_options.density == code or opt_key == "service_card" and style_options.service_card == code or opt_key == "gallery_grid" and style_options.gallery_grid == code %} checked{% endif %}>
+                <input type="radio" name="opt_{{ opt_key }}" value="{{ code }}"{% if opt_selected == code %} checked{% endif %}>
                 <span class="tm-option__box"><span>{{ label }}</span></span>
               </label>
               {% endfor %}
@@ -119,7 +130,7 @@
         </div>
       </fieldset>
 
-      <fieldset class="tm-field card">
+      <fieldset class="tm-field card" id="sec-sections">
         <legend class="tm-field__title">{% translate "Bouton principal" %}</legend>
         <label class="form-field">
           <span class="form-field__label">{% translate "Texte du bouton WhatsApp" %}</span>
@@ -159,8 +170,13 @@
       </div>
     </form>
 
-    <div class="tm-studio__preview" id="tm-preview" tabindex="-1">
+      <div class="tm-studio__preview" id="tm-preview" tabindex="-1">
       {% include "themes/partials/preview_frame.html" with title=theme.name %}
+      <form class="tm-reset-form" method="post" action="{% url 'themes:use' theme.code %}" data-confirm="{% translate 'Réinitialiser les couleurs, options et l’ordre des sections sur les valeurs d’origine de ce modèle ?' %}">
+        {% csrf_token %}
+        <input type="hidden" name="reset" value="1">
+        <button class="btn btn--link btn--small" type="submit">{% translate "Réinitialiser les réglages de ce modèle" %}</button>
+      </form>
     </div>
   </div>
 </div>

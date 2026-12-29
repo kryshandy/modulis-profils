@@ -3,6 +3,12 @@
   <form class="card stack" method="post" action="{% url 'dashboard:edit' 'apparence' %}" hx-post="{% url 'dashboard:edit' 'apparence' %}" hx-target="#panel" hx-swap="outerHTML" novalidate>
     {% csrf_token %}
     <h2 class="h2">{% translate "Apparence et visibilité" %}</h2>
+    {% if custom_theme_active %}
+    <div class="alert alert--info" role="note">
+      <p>{% blocktranslate with name=active_theme_name %}Tu utilises actuellement le modèle « {{ name }} » : modifie ses couleurs, sa typographie et ses styles depuis le studio Modèles.{% endblocktranslate %}</p>
+      <p><a class="btn btn--ghost btn--small" href="{% url 'themes:customize' %}">{% translate "Personnaliser mon modèle" %}</a></p>
+    </div>
+    {% endif %}
     {% include "partials/form_errors.html" %}
     <fieldset class="form-field">
       <legend class="form-field__label">{{ form.cover_color.label }}</legend>
