@@ -146,3 +146,28 @@ def test_portrait_layouts_keep_the_portrait(client, layout):
     body = client.get(f"/{profile.slug}").content.decode()
     head = re.search(r'<img class="profile-head__photo"[^>]*>', body).group(0)
     assert f"/media/profiles/{profile.pk}/photo.webp" in head
+
+
+@pytest.mark.parametrize("layout", ["magazine", "split_photo", "canvas", "swiss"])
+def test_showcase_layouts_keep_portrait_medallion_when_cover_is_set(client, layout):
+    profile = indexable_profile()
+    Profile.objects.filter(pk=profile.pk).update(photo=f"profiles/{profile.pk}/photo.webp")
+    media = add_photo(profile)
+    use_layout(profile, layout)
+    set_cover(profile, media.pk)
+    body = client.get(f"/{profile.slug}").content.decode()
+    head = re.search(r'<img class="profile-head__photo"[^>]*>', body).group(0)
+    medallion = re.search(r'<img class="t-id-portrait__img"[^>]*>', body).group(0)
+    assert f"/media/profiles/{profile.pk}/gallery/0.webp" in head
+    assert f"/media/profiles/{profile.pk}/photo.webp" in medallion
+
+
+@pytest.mark.parametrize("layout", ["editorial", "centered", "canvas", "swiss"])
+def test_layouts_fall_back_to_cover_when_no_portrait_is_set(client, layout):
+    profile = indexable_profile(photo="")
+    media = add_photo(profile)
+    use_layout(profile, layout)
+    set_cover(profile, media.pk)
+    body = client.get(f"/{profile.slug}").content.decode()
+    head = re.search(r'<img class="profile-head__photo"[^>]*>', body).group(0)
+    assert f"/media/profiles/{profile.pk}/gallery/0.webp" in head

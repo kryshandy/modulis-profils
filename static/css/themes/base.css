@@ -339,7 +339,36 @@ body.t-srv--lined .t-service:hover { transform: none; box-shadow: none; }
 body.t-srv--lined .t-price { border-top: 0; padding-top: .25rem; }
 body.t-srv--soft .t-service { background: var(--c-soft); color: var(--c-on-soft); box-shadow: none; }
 body.t-gal--uniform .t-gallery__item { grid-column: auto !important; grid-row: auto !important; }
-@media (min-width: 40rem) { body.t-gal--uniform .t-gallery__item { grid-column: span 2 !important; } }
+body.t-gal--uniform .t-gallery--1 .t-gallery__item { grid-column: 1 / -1 !important; }
+@media (min-width: 40rem) { body.t-gal--uniform .t-gallery__item { grid-column: span 2 !important; } body.t-gal--uniform .t-gallery--1 .t-gallery__item { grid-column: 1 / -1 !important; } }
 body.t-gal--tiles .t-gallery { gap: .35rem; }
 body.t-gal--tiles .t-gallery__link { border-radius: var(--r-sm); }
 body.t-gal--tiles .t-gallery__link img { aspect-ratio: 1 / 1; }
+
+/* Portrait medallion shown alongside cover images on showcase layouts */
+.t-id-portrait {
+  display: inline-flex; align-items: center; margin-bottom: 1rem;
+  padding: 4px; border-radius: 50%; background: var(--c-surface);
+  box-shadow: 0 0 0 1px var(--c-line), 0 12px 24px -14px rgb(0 0 0 / .4);
+}
+.t-id-portrait__img { width: 4.5rem; height: 4.5rem; border-radius: 50%; object-fit: cover; display: block; }
+
+/* Signature visual presets (strictly whitelisted body classes) */
+body.t-bg--dots .t-page { background-image: radial-gradient(color-mix(in srgb, var(--c-text) 14%, transparent) 1px, transparent 1px); background-size: 22px 22px; }
+body.t-bg--grid .t-page { background-image: linear-gradient(var(--c-line) 1px, transparent 1px), linear-gradient(90deg, var(--c-line) 1px, transparent 1px); background-size: 40px 40px; }
+body.t-bg--glow .t-page { background-image: radial-gradient(52rem 36rem at 85% 6rem, color-mix(in srgb, var(--c-primary) 16%, transparent), transparent 72%), radial-gradient(42rem 30rem at 12% 18rem, color-mix(in srgb, var(--c-accent) 14%, transparent), transparent 70%); }
+body.t-bg--stripe .t-page { background-image: repeating-linear-gradient(-45deg, transparent 0 24px, color-mix(in srgb, var(--c-line) 42%, transparent) 24px 25px); }
+
+body.t-btn--pill { --r-btn: 999px; }
+body.t-btn--outline .btn--primary { --b-bg: transparent; --b-fg: var(--c-text); --b-ring: 2px; --b-hover: var(--c-primary); --b-hover-fg: var(--c-on-primary); box-shadow: inset 0 0 0 2px currentColor; }
+body.t-btn--offset .btn { border-radius: var(--r-sm); box-shadow: 4px 4px 0 var(--c-text); }
+body.t-btn--offset .btn:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--c-accent); }
+body.t-btn--offset .btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--c-text); }
+
+body.t-frame--circle :is(.t-hero__frame, .t-hero__portrait, .t-studio__frame, .t-canvas__viewport, .t-swiss__frame, .t-sig__slab) { border-radius: 50%; aspect-ratio: 1; height: auto; }
+body.t-frame--arch :is(.t-hero__frame, .t-hero__portrait, .t-studio__frame, .t-canvas__viewport, .t-swiss__frame, .t-sig__slab) { border-radius: 999px 999px var(--r-md) var(--r-md); }
+body.t-frame--tilted :is(.t-hero__frame, .t-hero__portrait, .t-studio__frame, .t-canvas__viewport, .t-swiss__frame, .t-sig__slab) { box-shadow: 10px 10px 0 var(--c-accent), 0 0 0 2px var(--c-text); }
+
+body.t-hero--minimal :is(.t-band, .t-progress) { display: none; }
+body.t-hero--immersive .t-hero { border-bottom: 2px solid var(--c-accent); }
+body.t-hero--immersive .t-bar { border-bottom: 1px solid var(--c-line); }
