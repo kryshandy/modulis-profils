@@ -5,11 +5,19 @@ from __future__ import annotations
 from django.conf import settings
 from django.contrib import messages
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods
 
+from apps.accounts import reauth
 from apps.billing.models import Plan
-from apps.billing.services import cancel_subscriptions, current_plan_code, current_subscription, grant_plan
+from apps.billing.services import (
+    cancel_subscriptions,
+    current_plan_code,
+    current_subscription,
+    grant_plan,
+    paid_until,
+)
 
 from .common import dash_render, profile_required
 
@@ -68,6 +76,13 @@ def billing_view(request):
             )
             return redirect("dashboard:billing")
         if plan.code == Plan.Code.FREE:
+            # Cancelling a paid plan is immediate and final: a stolen session alone must not do it.
+            if not reauth.is_recently_verified(request):
+                return reauth.redirect_to_reauth(
+                    request,
+                    reverse("dashboard:billing"),
+                    _("Pour ta sécurité, confirme que c'est bien toi avec un code avant de quitter ton offre."),
+                )
             cancel_subscriptions(profile)
             messages.success(request, _("Tu es revenu à l'offre gratuite. Ta page reste en ligne."))
             return redirect("dashboard:billing")
@@ -106,6 +121,7 @@ def billing_view(request):
         "dashboard/billing.html",
         {
             "current_subscription": sub,
+            "paid_until": paid_until(profile, sub.plan) if sub else None,
             "current_plan_code": active_code,
             "current_plan": current_plan,
             "plan_cards": plan_cards,

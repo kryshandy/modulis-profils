@@ -18,7 +18,7 @@
   </div>
   {% if current_subscription %}
     <p class="small">
-      {% blocktranslate with end=current_subscription.ends_at|date:"d/m/Y" %}Valable jusqu'au {{ end }} · Renouvellement annuel sans engagement.{% endblocktranslate %}
+      {% blocktranslate with end=paid_until|date:"d/m/Y" %}Valable jusqu'au {{ end }} · Renouvellement annuel sans engagement.{% endblocktranslate %}
     </p>
   {% else %}
     <p class="small">{% translate "Ta page est en ligne gratuitement, sans limite de durée." %}</p>
@@ -71,7 +71,7 @@
               {% blocktranslate with name=item.plan.name %}Demander l'offre {{ name }}{% endblocktranslate %}
             </a>
           {% else %}
-            <form method="post" action="{% url 'dashboard:billing' %}"{% if item.plan.code == "free" and current_plan_code != "free" %} data-confirm="{% translate 'Revenir à l’offre gratuite ? Tu perdras les avantages de ton offre actuelle tout de suite.' %}"{% endif %}>
+            <form method="post" action="{% url 'dashboard:billing' %}"{% if item.plan.code == "free" and current_plan_code != "free" %} data-confirm="{% translate 'Revenir à l’offre gratuite ? Tu perdras tout de suite les avantages de ton offre, renouvellements déjà payés compris.' %}"{% endif %}>
               {% csrf_token %}
               <input type="hidden" name="plan_code" value="{{ item.plan.code }}">
               <button class="btn {% if item.is_featured %}btn--primary{% else %}btn--ghost{% endif %} btn--block" type="submit" data-busy="{% translate 'Activation…' %}">

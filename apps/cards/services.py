@@ -119,6 +119,8 @@ def activate_card(card: Card, profile: Profile) -> Card:
 @transaction.atomic
 def disable_card(card: Card, reason: str = Card.DisabledReason.LOST) -> Card:
     card = Card.objects.select_for_update().get(pk=card.pk)
+    if card.status == Card.Status.DISABLED:  # keep the first reason and date (a replayed POST, a double click)
+        raise CardError(_("Cette carte est déjà désactivée."))
     card.status = Card.Status.DISABLED
     card.disabled_at = timezone.now()
     card.disabled_reason = reason

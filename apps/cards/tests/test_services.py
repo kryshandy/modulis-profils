@@ -1,4 +1,5 @@
 import pytest
+from django.contrib import admin
 from django.db import IntegrityError
 
 from apps.cards import services
@@ -66,3 +67,37 @@ def test_several_cards_per_profile_and_disable():
     assert profile.cards.count() == 2
     services.disable_card(c1, Card.DisabledReason.LOST)
     assert services.disable_cards_for_profile(profile) == 1
+
+
+def test_disabling_twice_keeps_the_first_reason_and_date():
+    card = CardFactory()
+    services.activate_card(card, ProfileFactory())
+    first = services.disable_card(card, Card.DisabledReason.REPLACED)
+    with pytest.raises(services.CardError):
+        services.disable_card(card, Card.DisabledReason.LOST)
+    card.refresh_from_db()
+    assert card.disabled_reason == Card.DisabledReason.REPLACED
+    assert card.disabled_at == first.disabled_at
+
+
+def test_admin_bulk_disable_skips_a_card_disabled_meanwhile(rf, monkeypatch):
+    """Double click or two admins: one stale card must neither crash nor cancel the whole batch."""
+    profile = ProfileFactory()
+    stale, other = (CardFactory(status=Card.Status.ACTIVE, profile=profile) for _ in range(2))
+    real = services.disable_card
+
+    def racing(card, reason):
+        if card.pk == stale.pk:
+            real(card, Card.DisabledReason.REPLACED)
+        return real(card, reason)
+
+    monkeypatch.setattr(services, "disable_card", racing)
+    model_admin = admin.site.get_model_admin(Card)
+    messages = []
+    monkeypatch.setattr(model_admin, "message_user", lambda request, message, *args: messages.append(str(message)))
+    model_admin.disable_lost(rf.post("/"), Card.objects.filter(profile=profile))
+    stale.refresh_from_db()
+    other.refresh_from_db()
+    assert stale.disabled_reason == Card.DisabledReason.REPLACED
+    assert other.disabled_reason == Card.DisabledReason.LOST
+    assert messages and messages[0].startswith("1 ")

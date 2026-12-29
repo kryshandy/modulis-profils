@@ -186,7 +186,10 @@ class CardAdmin(admin.ModelAdmin):
     def _disable(self, request, queryset, reason):
         count = 0
         for card in queryset.exclude(status=Card.Status.DISABLED):
-            services.disable_card(card, DISABLE_REASONS[reason])
+            try:
+                services.disable_card(card, DISABLE_REASONS[reason])
+            except services.CardError:  # disabled meanwhile (double click, another admin): keep the first reason
+                continue
             count += 1
         self.message_user(request, _("%(n)d carte(s) désactivée(s).") % {"n": count}, messages.SUCCESS)
 

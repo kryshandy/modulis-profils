@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
+from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.utils import timezone
@@ -55,13 +56,31 @@ def has(profile: Profile, entitlement: str) -> bool:
     return bool(entitlements(profile).get(entitlement))
 
 
+def paid_until(profile: Profile, plan: Plan) -> datetime | None:
+    """End of the unbroken coverage running now for `plan`, renewals in advance included. None when
+    nothing covers today: a later renewal after a gap must not postpone a new grant."""
+    now = end = timezone.now()
+    periods = profile.subscriptions.filter(status=Subscription.Status.ACTIVE, plan=plan, ends_at__gt=now)
+    for starts_at, ends_at in periods.order_by("starts_at").values_list("starts_at", "ends_at"):
+        if starts_at > end:
+            break
+        end = max(end, ends_at)
+    return end if end > now else None
+
+
+def _lock_profile(profile: Profile) -> None:
+    """Serialize subscription changes for one profile."""
+    Profile.objects.select_for_update().filter(pk=profile.pk).first()
+
+
 @transaction.atomic
 def grant_plan(
     profile: Profile, plan: Plan, *, days: int = 365, source=Subscription.Source.MANUAL, created_by=None, note: str = ""
 ) -> Subscription:
-    """Start or extend a subscription. Renewal before expiry extends from the current end date."""
-    current = current_subscription(profile)
-    start = current.ends_at if current and current.plan_id == plan.pk else timezone.now()
+    """Start or extend a subscription. Renewal before expiry extends from the last end date of the same
+    plan, renewals already paid in advance included (they start in the future)."""
+    _lock_profile(profile)
+    start = paid_until(profile, plan) or timezone.now()
     return Subscription.objects.create(
         profile=profile,
         plan=plan,
@@ -73,9 +92,11 @@ def grant_plan(
     )
 
 
+@transaction.atomic
 def cancel_subscriptions(profile: Profile) -> int:
-    """Back to the free plan: cancel the active subscriptions (never a "free" subscription, which
-    would hide a paid one granted later with an earlier end date)."""
+    """Back to the free plan: cancel the active subscriptions, renewals in advance included.
+    Never create a "free" subscription: it would hide a paid one granted later with an earlier end date."""
+    _lock_profile(profile)
     return profile.subscriptions.filter(status=Subscription.Status.ACTIVE, ends_at__gt=timezone.now()).update(
         status=Subscription.Status.CANCELLED
     )
@@ -149,8 +170,13 @@ def confirm_payment(reference: str, provider_reference: str = "", payload: dict 
         raise PaymentError(_("Ce paiement ne peut plus être confirmé."))
 
     if payload:
-        if "amount" in payload and int(payload["amount"]) != payment.amount:
-            raise PaymentError(_("Montant du paiement incohérent."))
+        if "amount" in payload:
+            try:
+                amount = Decimal(str(payload["amount"]))  # never truncated: 12000.9 is not 12000
+            except InvalidOperation as exc:  # a 400, never a 500
+                raise PaymentError(_("Montant du paiement illisible.")) from exc
+            if amount != payment.amount:
+                raise PaymentError(_("Montant du paiement incohérent."))
         if "currency" in payload and payload["currency"] != payment.currency:
             raise PaymentError(_("Devise du paiement incohérente."))
         payment.raw_payload = {**payment.raw_payload, **payload}

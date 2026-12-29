@@ -448,7 +448,7 @@ class ProfileAdmin(admin.ModelAdmin):
             self.message_user(request, _("L'offre « %(code)s » n'existe pas.") % {"code": code}, messages.ERROR)
             return
         count = 0
-        for profile in queryset.exclude(status=Profile.Status.DELETED):
+        for profile in queryset.exclude(status=Profile.Status.DELETED).order_by("pk"):  # same lock order for all
             billing.grant_plan(
                 profile,
                 plan,

@@ -139,6 +139,18 @@ class TestCards:
         card.refresh_from_db()
         assert card.status == Card.Status.ACTIVE
 
+    def test_report_lost_twice_keeps_first_reason(self, logged_client, profile):
+        card = CardFactory(status=Card.Status.ACTIVE, profile=profile)
+        mark_recently_verified(logged_client, profile.user)
+        url = reverse("dashboard:card_lost", args=[card.pk])
+        logged_client.post(url)
+        card.refresh_from_db()
+        first_at = card.disabled_at
+        response = logged_client.post(url, follow=True)
+        assert "déjà désactivée" in response.content.decode()
+        card.refresh_from_db()
+        assert card.disabled_at == first_at
+
     def test_report_lost_with_stale_proof_asks_again(self, logged_client, profile, settings):
         card = CardFactory(status=Card.Status.ACTIVE, profile=profile)
         mark_recently_verified(logged_client, profile.user, age=settings.REAUTH_MAX_AGE_SECONDS + 1)

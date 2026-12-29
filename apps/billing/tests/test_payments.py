@@ -204,10 +204,72 @@ class TestPaymentWebhook:
         payment.refresh_from_db()
         assert payment.status == Payment.Status.PENDING
 
+    @pytest.mark.parametrize("amount", ["abc", None, [1], True, float("inf"), float("nan"), 12000.9])
+    def test_unreadable_amount_is_a_payment_error(self, amount):
+        """The sandbox already filters it; the service must hold for any future provider adapter."""
+        profile = ProfileFactory()
+        payment = services.initiate_payment(profile, Plan.objects.get(code=Plan.Code.ESSENTIEL))
+        with pytest.raises(PaymentError):
+            services.confirm_payment(payment.reference, payload={"status": "succeeded", "amount": amount})
+        payment.refresh_from_db()
+        assert payment.status == Payment.Status.PENDING
+        assert not Subscription.objects.filter(profile=profile).exists()
+
     def test_unknown_provider_returns_400(self, client):
         url = reverse("billing:webhook", kwargs={"provider": "unknown"})
         response = client.post(url, data=b"{}", content_type="application/json")
         assert response.status_code == 400
+
+
+class TestRenewal:
+    def test_two_renewals_in_advance_each_add_a_full_period(self):
+        """The second renewal starts after the first one, even though it has not started yet."""
+        profile = ProfileFactory()
+        plan = Plan.objects.get(code=Plan.Code.ESSENTIEL)
+        first = services.grant_plan(profile, plan)
+        second = services.grant_plan(profile, plan)
+        third = services.grant_plan(profile, plan)
+        assert second.starts_at == first.ends_at
+        assert third.starts_at == second.ends_at
+        assert third.ends_at - first.starts_at == timedelta(days=3 * 365)
+
+    def test_a_gap_does_not_postpone_a_new_grant(self):
+        """Current period expired by hand, a later renewal remains: the new grant must start today."""
+        profile = ProfileFactory()
+        plan = Plan.objects.get(code=Plan.Code.ESSENTIEL)
+        current = services.grant_plan(profile, plan)
+        services.grant_plan(profile, plan)
+        Subscription.objects.filter(pk=current.pk).update(status=Subscription.Status.EXPIRED)
+        assert services.paid_until(profile, plan) is None
+        before = timezone.now()
+        assert before <= services.grant_plan(profile, plan).starts_at <= timezone.now()
+        assert services.current_plan_code(profile) == Plan.Code.ESSENTIEL
+
+    def test_cancelling_includes_renewals_in_advance(self):
+        profile = ProfileFactory()
+        plan = Plan.objects.get(code=Plan.Code.ESSENTIEL)
+        services.grant_plan(profile, plan)
+        services.grant_plan(profile, plan)
+        assert services.cancel_subscriptions(profile) == 2
+        assert services.paid_until(profile, plan) is None
+
+    def test_another_plan_starts_now(self):
+        profile = ProfileFactory()
+        services.grant_plan(profile, Plan.objects.get(code=Plan.Code.ESSENTIEL))
+        before = timezone.now()
+        pro = services.grant_plan(profile, Plan.objects.get(code=Plan.Code.PRO))
+        assert before <= pro.starts_at <= timezone.now()
+        assert services.current_plan_code(profile) == Plan.Code.PRO
+
+    def test_cancelled_or_ended_subscriptions_are_not_extended(self):
+        profile = ProfileFactory()
+        plan = Plan.objects.get(code=Plan.Code.ESSENTIEL)
+        old = services.grant_plan(profile, plan)
+        services.cancel_subscriptions(profile)
+        before = timezone.now()
+        new = services.grant_plan(profile, plan)
+        assert new.starts_at >= before
+        assert new.starts_at < old.ends_at
 
 
 class TestReconciliation:

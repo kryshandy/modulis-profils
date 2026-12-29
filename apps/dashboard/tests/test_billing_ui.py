@@ -1,6 +1,8 @@
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
+from apps.accounts.tests.otp_helpers import mark_recently_verified
 from apps.billing.models import Plan, Subscription
 from apps.billing.services import current_plan_code, grant_plan
 from tests.factories import ProfileFactory
@@ -101,6 +103,7 @@ class TestBillingWithoutDemoMode:
 
     def test_back_to_free_plan_stays_possible(self, logged_client, profile):
         grant_plan(profile, Plan.objects.get(code=Plan.Code.PRO))
+        mark_recently_verified(logged_client, profile.user)
         logged_client.post(reverse("dashboard:billing"), {"plan_code": Plan.Code.FREE})
         assert current_plan_code(profile) == Plan.Code.FREE
 
@@ -109,12 +112,32 @@ def test_back_to_free_cancels_instead_of_granting_a_free_subscription(logged_cli
     """A "free" subscription would hide a paid one granted later with an earlier end date."""
     pro = Plan.objects.get(code=Plan.Code.PRO)
     paid = grant_plan(profile, pro)
+    mark_recently_verified(logged_client, profile.user)
     logged_client.post(reverse("dashboard:billing"), {"plan_code": Plan.Code.FREE})
     paid.refresh_from_db()
     assert paid.status == Subscription.Status.CANCELLED
     assert not Subscription.objects.filter(profile=profile, plan__code=Plan.Code.FREE).exists()
     grant_plan(profile, Plan.objects.get(code=Plan.Code.ESSENTIEL), days=30)
     assert current_plan_code(profile) == Plan.Code.ESSENTIEL
+
+
+def test_screen_shows_the_end_of_renewals_paid_in_advance(logged_client, profile):
+    pro = Plan.objects.get(code=Plan.Code.PRO)
+    first, second = grant_plan(profile, pro), grant_plan(profile, pro)
+    body = logged_client.get(reverse("dashboard:billing")).content.decode()
+    assert f"jusqu'au {timezone.localtime(second.ends_at):%d/%m/%Y}" in body.replace("&#x27;", "'")
+    assert f"{timezone.localtime(first.ends_at):%d/%m/%Y}" not in body
+
+
+def test_leaving_a_paid_plan_requires_a_recent_code(logged_client, profile):
+    """Cancelling is immediate and final: a stolen session alone must not make a pro lose a paid plan."""
+    paid = grant_plan(profile, Plan.objects.get(code=Plan.Code.PRO))
+    response = logged_client.post(reverse("dashboard:billing"), {"plan_code": Plan.Code.FREE})
+    assert response["Location"] == reverse("dashboard:reauth")
+    assert logged_client.session["reauth_next"] == reverse("dashboard:billing")
+    paid.refresh_from_db()
+    assert paid.status == Subscription.Status.ACTIVE
+    assert current_plan_code(profile) == Plan.Code.PRO
 
 
 def test_free_plan_form_asks_confirmation_when_leaving_a_paid_plan(logged_client, profile):
