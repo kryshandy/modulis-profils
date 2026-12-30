@@ -423,11 +423,16 @@ def _profile_breadcrumb(profile: Profile, name: str) -> list[tuple[str, str]]:
 
 
 # Cover image (a gallery photo chosen by the pro): where it goes and how wide it is displayed.
-COVER_REPLACES_PHOTO = ("magazine", "split_photo")
+COVER_REPLACES_PHOTO = ("magazine", "split_photo", "canvas", "swiss")
 COVER_SIZES = {
     "cover_color": (480, "(min-width: 48rem) 27rem, 20rem"),  # cover_color.css: the colour slab
     "magazine": (560, "(min-width: 64rem) 36rem, 100vw"),
     "split_photo": (640, "(min-width: 64rem) 40vw, 100vw"),
+    "canvas": (520, "(min-width: 48rem) 32rem, 100vw"),
+    "swiss": (520, "(min-width: 48rem) 30rem, 100vw"),
+    "editorial": (420, "(min-width: 64rem) 26rem, 80vw"),
+    "centered": (400, "(min-width: 64rem) 28rem, 90vw"),
+    "card": (160, "(min-width: 48rem) 8.5rem, 4.75rem"),
 }
 
 
@@ -668,8 +673,14 @@ def _profile_context(
         )
         photo = responsive.responsive_image(profile.photo, display_width=display, max_width=max_variant, sizes=sizes)
     cover = _cover_image(profile, theme.layout)
-    if cover and theme.layout in COVER_REPLACES_PHOTO:
-        photo = cover  # image-first layouts: the big frame shows the cover instead of the portrait
+    portrait = None
+    if cover and (theme.layout in COVER_REPLACES_PHOTO or photo is None):
+        if photo is not None and theme.layout in COVER_REPLACES_PHOTO:
+            # Keep the portrait visible alongside the cover in image-first layouts so switching themes never hides it.
+            portrait = responsive.responsive_image(
+                profile.photo, display_width=72, max_width=responsive.THUMB_MAX_VARIANT, sizes="72px"
+            )
+        photo = cover  # image-first layouts (or layouts without a portrait): show the cover in the main frame
     portrait_in_slab = False
     if theme.layout == "cover_color" and cover is None and profile.photo:
         # Signature without a cover: the portrait fills the colour slab (it used to sit in a small
@@ -711,6 +722,7 @@ def _profile_context(
         "services": services,
         "gallery": _gallery(media, alt),
         "photo": photo,
+        "portrait": portrait,
         "cover": cover,
         "portrait_in_slab": portrait_in_slab,
         "hero_image": hero_image,

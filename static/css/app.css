@@ -390,7 +390,6 @@ select[size], select[multiple] { background-image:none;padding-right:14px;}
 }
 .toast.is-visible { opacity:1;transform:translate(-50%, 0);}
 .toast--error { background:var(--color-error);color:#fff;}
-@media (prefers-color-scheme:dark) { .toast { background:var(--brand-on-forest);color:var(--brand-ink);} .toast--error { background:#C2361E;color:#fff;} }
 @media (min-width:960px) { .toast { bottom:24px;} }
 
 /* Chips */
@@ -840,7 +839,6 @@ details[open] > summary.btn { margin-bottom:var(--space-4);}
   .auth__aside-art { margin-top:auto;align-self:flex-end;}
   .auth__card { box-shadow:var(--shadow-1);}
 }
-@media (min-width:960px) and (prefers-color-scheme:dark) { .auth__aside { background:var(--brand-forest-2);} }
 
 /* 7. Onboarding wizard  */
 .wizard { min-height:100vh;min-height:100dvh;}

@@ -139,11 +139,17 @@ def preview_css(request, code):
 @profile_required
 def use(request, code):
     theme = _active_theme(code)
+    reset_structure = request.POST.get("reset") == "1"
     try:
-        services.start_with_theme(request.profile, theme)
+        services.start_with_theme(request.profile, theme, reset_structure=reset_structure)
     except services.ThemeError as exc:
         return _back_to_gallery(request, str(exc))
-    messages.success(request, _("Modèle « %(name)s » choisi : personnalise-le, puis publie.") % {"name": theme.name})
+    if reset_structure:
+        messages.success(request, _("Réglages réinitialisés sur le modèle « %(name)s ».") % {"name": theme.name})
+    else:
+        messages.success(
+            request, _("Modèle « %(name)s » choisi : personnalise-le, puis publie.") % {"name": theme.name}
+        )
     return redirect("themes:customize")
 
 
@@ -198,6 +204,7 @@ def customize(request):
         }
         for s in services.normalize_sections(draft.get("sections"), block_keys=services.block_keys_for(profile))
     ]
+    style_options = services.clean_style_options(draft.get("style_options"))
     context = {
         "theme": theme,
         # a theme's default button follows the pro's trade (see services.effective_cta)
@@ -213,9 +220,14 @@ def customize(request):
         "fonts": [(code, str(f["label"])) for code, f in services.FONT_PAIRS.items()],
         "corners": [(code, str(c["label"])) for code, c in services.CORNERS.items()],
         "layouts": Theme.Layout.choices,
-        "style_options": services.clean_style_options(draft.get("style_options")),
+        "style_options": style_options,
         "style_option_groups": [
-            (key, str(services.STYLE_OPTION_LABELS[key]), [(code, str(lbl)) for code, lbl in choices])
+            (
+                key,
+                str(services.STYLE_OPTION_LABELS[key]),
+                style_options.get(key, services.STYLE_DEFAULTS[key]),
+                [(code, str(lbl)) for code, lbl in choices],
+            )
             for key, choices in services.STYLE_OPTIONS.items()
         ],
         "sections": [

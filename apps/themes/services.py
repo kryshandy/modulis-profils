@@ -40,6 +40,30 @@ RESERVED_CODES = frozenset(
 )
 
 STYLE_OPTIONS = {
+    "bg_pattern": (
+        ("plain", gettext_lazy("Uni pur")),
+        ("dots", gettext_lazy("Trame studio")),
+        ("grid", gettext_lazy("Grille architecte")),
+        ("glow", gettext_lazy("Halo d'ambiance")),
+        ("stripe", gettext_lazy("Rayures fines")),
+    ),
+    "button_style": (
+        ("solid", gettext_lazy("Plein")),
+        ("pill", gettext_lazy("Pilule")),
+        ("outline", gettext_lazy("Contour")),
+        ("offset", gettext_lazy("Ombre décalée")),
+    ),
+    "photo_frame": (
+        ("theme", gettext_lazy("Du modèle")),
+        ("circle", gettext_lazy("Médaillon")),
+        ("arch", gettext_lazy("Arche")),
+        ("tilted", gettext_lazy("Cadre studio")),
+    ),
+    "hero_accent": (
+        ("standard", gettext_lazy("Équilibré")),
+        ("minimal", gettext_lazy("Épuré")),
+        ("immersive", gettext_lazy("Signature")),
+    ),
     "density": (
         ("compact", gettext_lazy("Compact")),
         ("normal", gettext_lazy("Équilibré")),
@@ -57,11 +81,23 @@ STYLE_OPTIONS = {
     ),
 }
 STYLE_OPTION_LABELS = {
+    "bg_pattern": gettext_lazy("Ambiance de fond"),
+    "button_style": gettext_lazy("Style des boutons"),
+    "photo_frame": gettext_lazy("Cadre photo"),
+    "hero_accent": gettext_lazy("Présence de l'en-tête"),
     "density": gettext_lazy("Espacement des sections"),
     "service_card": gettext_lazy("Style des prestations"),
     "gallery_grid": gettext_lazy("Grille de galerie"),
 }
-STYLE_DEFAULTS = {"density": "normal", "service_card": "card", "gallery_grid": "editorial"}
+STYLE_DEFAULTS = {
+    "bg_pattern": "plain",
+    "button_style": "solid",
+    "photo_frame": "theme",
+    "hero_accent": "standard",
+    "density": "normal",
+    "service_card": "card",
+    "gallery_grid": "editorial",
+}
 
 
 def clean_style_options(value) -> dict[str, str]:
@@ -561,7 +597,11 @@ class ResolvedTheme:
     @property
     def body_classes(self) -> str:
         opts = self.style_options
-        return f"t-dens--{opts['density']} t-srv--{opts['service_card']} t-gal--{opts['gallery_grid']}"
+        return (
+            f"t-dens--{opts['density']} t-srv--{opts['service_card']} t-gal--{opts['gallery_grid']} "
+            f"t-bg--{opts['bg_pattern']} t-btn--{opts['button_style']} "
+            f"t-frame--{opts['photo_frame']} t-hero--{opts['hero_accent']}"
+        )
 
     @property
     def version(self) -> str:
@@ -600,7 +640,10 @@ def theme_defaults(theme: Theme, profile: Profile | None = None) -> dict:
         # "" = "the default button", resolved at display time by effective_cta (follows the trade):
         # a pro who never touches the field never stores a label that would freeze it
         "cta_label": "",
-        "sections": normalize_sections(theme.sections),
+        "sections": normalize_sections(
+            theme.sections,
+            block_keys=block_keys_for(profile) if profile is not None else None,
+        ),
         "style_options": dict(STYLE_DEFAULTS),
     }
 
@@ -754,16 +797,50 @@ def assign_theme(profile: Profile, theme: Theme) -> ProfileTheme:
 
 
 @transaction.atomic
-def start_with_theme(profile: Profile, theme: Theme) -> ProfileTheme:
-    """“Utiliser ce modèle”: the draft becomes this theme with its professional defaults."""
+def sync_cover_color(profile: Profile) -> None:
+    """Mirror `profile.cover_color` onto ProfileTheme when no custom theme has been published yet."""
+    if not is_hex(profile.cover_color):
+        return
+    pt = ProfileTheme.objects.select_for_update().select_related("theme").filter(profile=profile).first()
+    if pt is None or pt.published_version > 0 or pt.theme.code != DEFAULT_THEME_CODE:
+        return
+    color = profile.cover_color.upper()
+    pt.palette = {**clean_palette(pt.palette, base=clean_palette(pt.theme.palette)), "primary": color}
+    update_fields = ["palette", "updated_at"]
+    if pt.draft and pt.draft.get("theme") == DEFAULT_THEME_CODE:
+        draft_palette = clean_palette(pt.draft.get("palette"), base=clean_palette(pt.theme.palette))
+        pt.draft = {**pt.draft, "palette": {**draft_palette, "primary": color}}
+        update_fields.append("draft")
+    pt.save(update_fields=update_fields)
+
+
+@transaction.atomic
+def start_with_theme(profile: Profile, theme: Theme, *, reset_structure: bool = False) -> ProfileTheme:
+    """“Utiliser ce modèle”: switch draft visuals to `theme` while preserving section/block structure."""
     if not themes_enabled():
         raise ThemeError(_("Le choix des modèles est momentanément indisponible."))
+    had_settings = ProfileTheme.objects.filter(profile=profile).exists()
     pt = _get_or_create_settings(profile)
-    if theme.pk == pt.theme_id:  # back to the live theme: start from its live customisations
-        pt.draft = {**live_data(pt), "palette": clean_palette(pt.palette, base=clean_palette(theme.palette))}
+    if theme.pk == pt.theme_id:  # back to the live theme: start from its live customisations (unless reset)
+        pt.draft = (
+            theme_defaults(theme, profile)
+            if reset_structure
+            else {**live_data(pt), "palette": clean_palette(pt.palette, base=clean_palette(theme.palette))}
+        )
     else:
         _check_usable(profile, theme)
-        pt.draft = theme_defaults(theme, profile)
+        new_draft = theme_defaults(theme, profile)
+        if had_settings and not reset_structure:
+            previous = pt.draft if (pt.draft and get_theme(pt.draft.get("theme"))) else live_data(pt)
+            prev_theme = get_theme(previous.get("theme")) or pt.theme
+            # Keep the pro's custom section order/visibility (and custom PageBlock placements).
+            if previous.get("sections"):
+                new_draft["sections"] = normalize_sections(previous["sections"], block_keys=block_keys_for(profile))
+            # Keep a custom button label written intentionally by the pro.
+            prev_cta = (previous.get("cta_label") or "").strip()
+            if prev_cta and prev_cta != default_cta(prev_theme, profile):
+                new_draft["cta_label"] = prev_cta[:CTA_MAX]
+        pt.draft = new_draft
     pt.draft_updated_at = timezone.now()
     pt.save(update_fields=["draft", "draft_updated_at", "updated_at"])
     return pt

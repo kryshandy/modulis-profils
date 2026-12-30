@@ -1,2 +1,2 @@
-<h1 class="profile-head__name t-name{% if name_fit %} t-name--{{ name_fit }}{% endif %}">{{ profile.display_name }}</h1>
+{% load public_images %}{% if portrait %}<div class="t-id-portrait"><img class="t-id-portrait__img" {% img_attrs portrait %} alt="{{ photo_alt }}" loading="eager" decoding="async"></div>{% endif %}<h1 class="profile-head__name t-name{% if name_fit %} t-name--{{ name_fit }}{% endif %}">{{ profile.display_name }}</h1>
 {% if subtitle %}<h2 class="profile-head__title t-subtitle">{{ subtitle }}</h2>{% endif %}

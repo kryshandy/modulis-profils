@@ -94,7 +94,14 @@ def _section_context(request, section: str, form=None, **extra) -> dict:
             max_items=MAX_LINKS,
         )
     elif section == "apparence":
+        from apps.themes import services as themes_services
+
+        pt = themes_services.settings_for(profile)
         ctx["colors"] = COVER_COLORS
+        ctx["custom_theme_active"] = bool(
+            pt and (pt.published_version > 0 or pt.theme.code != themes_services.DEFAULT_THEME_CODE)
+        )
+        ctx["active_theme_name"] = pt.theme.name if pt else ""
     elif section == "blocs":
         from apps.blocks.views import outline_context
 
@@ -151,6 +158,10 @@ def edit(request, section: str):
             profile.refresh_from_db()
             return _respond(request, section, ok=False, form=form, message=exc.messages[0])
         profile.refresh_from_db()
+        if section == "apparence":
+            from apps.themes import services as themes_services
+
+            themes_services.sync_cover_color(profile)
         return _respond(request, section, form=_make_form(section, profile))
     profile.refresh_from_db()  # the bound ModelForm mutated the instance: drop the invalid values
     return _respond(request, section, ok=False, form=form)

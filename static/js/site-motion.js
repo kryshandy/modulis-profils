@@ -11,7 +11,13 @@ var IO = "IntersectionObserver" in win;
 var vh = function () { return win.innerHeight || root.clientHeight; };
 
 var bar = doc.querySelector("[data-bar]"), progress = doc.querySelector(".t-progress");
-var para = calm ? [] : $$("[data-parallax]"), ticking = false;
+var para = calm ? [] : $$("[data-parallax]"), ticking = false, seen = null;
+function rescueVisible(limit) {
+$$(".t-rv:not(.is-in)").forEach(function (el) {
+var box = el.getBoundingClientRect();
+if (box.top < limit && box.bottom > 0) { el.classList.add("is-in"); if (seen) { seen.unobserve(el); } }
+});
+}
 function frame() {
 ticking = false;
 var y = win.scrollY || 0, max = root.scrollHeight - vh(), h = vh();
@@ -25,6 +31,7 @@ var inner = attr(el, "data-parallax") === "inner" ? el.firstElementChild : null;
 if (inner) { inner.style.transform = "translate3d(0," + (shift * 0.8).toFixed(1) + "px,0) scale(1.12)"; }
 else { el.style.transform = "translate3d(0," + shift.toFixed(1) + "px,0)"; }
 });
+rescueVisible(h * 1.05);
 }
 function onScroll() { if (!ticking) { ticking = true; win.requestAnimationFrame(frame); } }
 on(win, "scroll", onScroll, { passive: true });
@@ -32,7 +39,7 @@ on(win, "resize", onScroll, { passive: true });
 frame();
 
 if (!calm && IO && !win.location.hash) {
-var seen = new IntersectionObserver(function (entries) {
+seen = new IntersectionObserver(function (entries) {
 entries.forEach(function (e) {
 if (!e.isIntersecting) { return; }
 e.target.classList.add("is-in");
@@ -48,12 +55,7 @@ el.style.setProperty("--d", Math.min(n, 6) * 0.07 + "s");
 el.classList.add("t-rv");
 seen.observe(el);
 });
-var rescue = function () {
-$$(".t-rv:not(.is-in)").forEach(function (el) {
-var box = el.getBoundingClientRect();
-if (box.top < vh() && box.bottom > 0) { el.classList.add("is-in"); seen.unobserve(el); }
-});
-};
+var rescue = function () { rescueVisible(vh()); };
 win.setTimeout(rescue, 1500);
 on(win, "hashchange", function () { win.setTimeout(rescue, 600); });
 

@@ -567,3 +567,61 @@ def test_customizer_lists_blocks_missing_from_the_draft(client, pro):
     block = blocks.add_block(pro, "faq")
     ProfileTheme.objects.filter(profile=pro).update(draft={"theme": "chantier"})
     assert f'data-section="{block.key}"' in body_of(client.get(reverse("themes:customize")))
+
+
+def test_switching_themes_preserves_sections_blocks_and_custom_cta_unless_reset(client, pro):
+    from apps.blocks import services as blocks
+
+    client.post(reverse("themes:use", args=["signature"]))
+    block = blocks.add_block(pro, "text")
+    order = ["gallery", block.key, "services", "about", "hours", "area", "links", "contact"]
+    resp = client.post(
+        reverse("themes:customize"),
+        {
+            "preset": "0",
+            "font_pair": "archivo",
+            "corners": "rounded",
+            "hero_variant": "cover_color",
+            "cta_label": "Mon bouton sur mesure",
+            "order": order,
+            "visible_gallery": "on",
+            "visible_services": "on",
+            "visible_about": "on",
+            "visible_contact": "on",
+        },
+        HTTP_X_REQUESTED_WITH="theme-editor",
+    )
+    assert resp.status_code == 200
+
+    # Switch to another theme: structure, block position/visibility, and custom CTA stay intact.
+    client.post(reverse("themes:use", args=["horizon"]))
+    draft = ProfileTheme.objects.get(profile=pro).draft
+    assert draft["theme"] == "horizon"
+    assert draft["cta_label"] == "Mon bouton sur mesure"
+    assert [s["key"] for s in draft["sections"][:3]] == ["gallery", block.key, "services"]
+    assert {s["key"]: s["visible"] for s in draft["sections"]}[block.key] is False
+
+    # Explicit reset restores the selected theme's defaults.
+    client.post(reverse("themes:use", args=["horizon"]), {"reset": "1"})
+    reset_draft = ProfileTheme.objects.get(profile=pro).draft
+    assert reset_draft["cta_label"] == ""
+    assert {s["key"]: s["visible"] for s in reset_draft["sections"]}[block.key] is True
+
+
+def test_appearance_cover_color_syncs_before_custom_theme_and_links_studio_after(client, pro):
+    client.post(reverse("dashboard:edit", args=["apparence"]), {"cover_color": "#2747E6", "visibility": "public"})
+    pro.refresh_from_db()
+    assert services.resolve(pro).palette["primary"] == "#2747E6"
+
+    # Also mirrors when an unpublished default ProfileTheme exists, then links the studio once custom theme is active.
+    client.post(reverse("themes:use", args=["signature"]))
+    resp = client.post(
+        reverse("dashboard:edit", args=["apparence"]), {"cover_color": "#B33A24", "visibility": "public"}
+    )
+    assert resp.status_code == 302
+    pro.refresh_from_db()
+    assert services.resolve(pro, "draft").palette["primary"] == "#B33A24"
+
+    apply_theme(pro, "horizon")
+    page = body_of(client.get(reverse("dashboard:edit", args=["apparence"])))
+    assert reverse("themes:customize") in page
