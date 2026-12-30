@@ -265,7 +265,7 @@ p, figure, dl, dd { margin: 0; }
 .pixel { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
 /* Mobile contact dock: content keeps a reserved bottom space, so the dock never covers it ------- */
-.t-dock { position: fixed; z-index: 45; left: .6rem; right: .6rem; bottom: max(.6rem, env(safe-area-inset-bottom)); display: flex; gap: .5rem; padding: .45rem; border-radius: calc(var(--r-md) + .45rem); background: color-mix(in srgb, var(--c-surface) 88%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 0 0 1px var(--c-line), 0 18px 40px -16px rgb(0 0 0 / .45); }
+.t-dock { position: fixed; z-index: 45; left: .6rem; right: .6rem; bottom: max(.6rem, env(safe-area-inset-bottom)); display: flex; gap: .5rem; padding: .45rem; border-radius: calc(var(--r-md) + .45rem); background: color-mix(in srgb, var(--c-surface) 96%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); box-shadow: 0 0 0 1px var(--c-line), 0 18px 40px -16px rgb(0 0 0 / .45); }
 .t-dock { transition: transform .45s var(--ease), opacity .3s, visibility 0s; }
 .t-dock.is-off { transform: translateY(calc(100% + 1.5rem)); opacity: 0; visibility: hidden; transition: transform .45s var(--ease), opacity .3s, visibility 0s .45s; }
 .t-dock .btn { flex: 1; min-height: 50px; border-radius: var(--r-md); }
@@ -335,7 +335,9 @@ html:has(.t-lightbox[open]) { overflow: hidden; }
 body.t-dens--compact { --sec: clamp(2.5rem, 6vw, 5.25rem); }
 body.t-dens--airy { --sec: clamp(5rem, 11vw, 10rem); }
 body.t-srv--lined .t-service { min-height: 0; padding: 1.25rem .25rem; border-radius: 0; background: transparent; box-shadow: none; border-bottom: 1px solid var(--c-line); }
-body.t-srv--lined .t-service:hover { transform: none; box-shadow: none; }
+body.t-srv--lined .t-service::before { display: none; }
+body.t-srv--lined .t-service:hover { transform: none; box-shadow: none; color: inherit; }
+body.t-srv--lined .t-service:hover > * { color: inherit; }
 body.t-srv--lined .t-price { border-top: 0; padding-top: .25rem; }
 body.t-srv--soft .t-service { background: var(--c-soft); color: var(--c-on-soft); box-shadow: none; }
 body.t-gal--uniform .t-gallery__item { grid-column: auto !important; grid-row: auto !important; }
@@ -347,7 +349,7 @@ body.t-gal--tiles .t-gallery__link img { aspect-ratio: 1 / 1; }
 
 /* Portrait medallion shown alongside cover images on showcase layouts */
 .t-id-portrait {
-  display: inline-flex; align-items: center; margin-bottom: 1rem;
+  display: inline-flex; align-items: center; align-self: flex-start; width: fit-content; margin-bottom: 1rem;
   padding: 4px; border-radius: 50%; background: var(--c-surface);
   box-shadow: 0 0 0 1px var(--c-line), 0 12px 24px -14px rgb(0 0 0 / .4);
 }
@@ -360,14 +362,22 @@ body.t-bg--glow .t-page { background-image: radial-gradient(52rem 36rem at 85% 6
 body.t-bg--stripe .t-page { background-image: repeating-linear-gradient(-45deg, transparent 0 24px, color-mix(in srgb, var(--c-line) 42%, transparent) 24px 25px); }
 
 body.t-btn--pill { --r-btn: 999px; }
-body.t-btn--outline .btn--primary { --b-bg: transparent; --b-fg: var(--c-text); --b-ring: 2px; --b-hover: var(--c-primary); --b-hover-fg: var(--c-on-primary); box-shadow: inset 0 0 0 2px currentColor; }
+body.t-btn--outline .btn--primary { --b-bg: color-mix(in srgb, var(--c-primary) 12%, transparent); --b-fg: var(--c-primary-ink); --b-ring: 2px; --b-hover: var(--c-primary); --b-hover-fg: var(--c-on-primary); box-shadow: inset 0 0 0 2px var(--c-primary-ink); }
+body.t-btn--outline .t-tile--cta .btn--primary,
+body.t-btn--outline .t-cta .btn--invert { --b-bg: var(--c-on-primary); --b-fg: var(--c-primary); --b-ring: 0; --b-hover: var(--c-accent); --b-hover-fg: var(--c-on-accent); box-shadow: none; }
 body.t-btn--offset .btn { border-radius: var(--r-sm); box-shadow: 4px 4px 0 var(--c-text); }
 body.t-btn--offset .btn:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--c-accent); }
 body.t-btn--offset .btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--c-text); }
+body.t-btn--offset .t-dock .btn { box-shadow: none; transform: none; }
 
-body.t-frame--circle :is(.t-hero__frame, .t-hero__portrait, .t-studio__frame, .t-canvas__viewport, .t-swiss__frame, .t-sig__slab) { border-radius: 50%; aspect-ratio: 1; height: auto; }
-body.t-frame--arch :is(.t-hero__frame, .t-hero__portrait, .t-studio__frame, .t-canvas__viewport, .t-swiss__frame, .t-sig__slab) { border-radius: 999px 999px var(--r-md) var(--r-md); }
-body.t-frame--tilted :is(.t-hero__frame, .t-hero__portrait, .t-studio__frame, .t-canvas__viewport, .t-swiss__frame, .t-sig__slab) { box-shadow: 10px 10px 0 var(--c-accent), 0 0 0 2px var(--c-text); }
+body.t-frame--circle :is(.t-hero__frame, .t-hero__portrait, .t-studio__frame, .t-canvas__viewport, .t-swiss__frame, .t-sig__slab, .t-tile--media) { border-radius: 50%; aspect-ratio: 1; height: auto; }
+body.t-frame--circle .t-tile--media { align-self: center; justify-self: center; width: min(100%, 24rem); }
+body.t-frame--circle.t--split_photo .t-studio__media { display: flex; flex-direction: column; justify-content: center; gap: 1rem; }
+body.t-frame--circle.t--split_photo .t-studio__badge { position: static; align-self: flex-start; margin: 0; }
+body.t-frame--arch :is(.t-hero__frame, .t-hero__portrait, .t-studio__frame, .t-canvas__viewport, .t-swiss__frame, .t-sig__slab, .t-tile--media) { border-radius: 999px 999px var(--r-md) var(--r-md); }
+body.t-frame--arch .t-card__mono { border-radius: 999px 999px var(--r-sm) var(--r-sm); aspect-ratio: 4 / 5; }
+body.t-frame--tilted :is(.t-hero__frame, .t-hero__portrait, .t-studio__frame, .t-canvas__viewport, .t-swiss__frame, .t-sig__slab, .t-tile--media) { box-shadow: 10px 10px 0 var(--c-accent), 0 0 0 2px var(--c-text); transform: rotate(-1.25deg); }
+body.t-frame--tilted .t-card__mono { border-radius: var(--r-sm); box-shadow: 5px 5px 0 var(--c-accent), 0 0 0 2px var(--c-text); transform: rotate(-2deg); }
 
 body.t-hero--minimal :is(.t-band, .t-progress) { display: none; }
 body.t-hero--immersive .t-hero { border-bottom: 2px solid var(--c-accent); }

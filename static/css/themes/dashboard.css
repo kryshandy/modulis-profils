@@ -59,8 +59,8 @@
 .tm-device__btn .icon { width: 18px; height: 18px; }
 .tm-preview__stage { position: relative; display: grid; justify-items: center; padding: var(--space-4); border-radius: var(--radius-lg); background: repeating-linear-gradient(45deg, var(--color-surface-2) 0 10px, var(--color-bg) 10px 20px); border: 1px solid var(--color-line); }
 .tm-preview__device { width: min(100%, 390px); height: min(78vh, 760px); border-radius: 34px; padding: 10px; background: #0E1416; box-shadow: var(--shadow-2); overflow: hidden; }
-.tm-preview__frame { display: block; width: 100%; height: 100%; border: 0; border-radius: 26px; background: #FFFFFF; }
-.tm-preview__stage[data-stage="desktop"] .tm-preview__device { width: 100%; border-radius: var(--radius-md); padding: 0; background: #FFFFFF; height: 520px; }
+.tm-preview__frame { display: block; width: 100%; height: 100%; border: 0; border-radius: 26px; background: var(--color-surface); }
+.tm-preview__stage[data-stage="desktop"] .tm-preview__device { width: 100%; border-radius: var(--radius-md); padding: 0; background: var(--color-surface); height: 520px; }
 .tm-preview__stage[data-stage="desktop"] .tm-preview__frame { border-radius: 0; transform-origin: 0 0; }
 .tm-preview__loading { position: absolute; top: var(--space-2); left: 50%; transform: translateX(-50%); margin: 0; padding: 4px 12px; border-radius: var(--radius-pill); background: var(--color-surface); box-shadow: var(--shadow-1); }
 .tm-preview__alt { margin: 0; text-align: center; }

@@ -21,7 +21,8 @@
 .lg-body { display: grid; gap: 32px; padding-block: clamp(32px, 5vw, 64px) clamp(56px, 8vw, 104px); }
 @media (min-width: 1000px) { .lg-body { grid-template-columns: 280px minmax(0, 1fr); gap: 64px; align-items: start; } }
 
-.lg-toc { border-radius: 20px; background: var(--pf-white); padding: 20px 22px; box-shadow: inset 0 0 0 1px var(--pf-line); }
+.lg-toc { border-radius: 20px; background: var(--pf-white); padding: 20px 22px; box-shadow: inset 0 0 0 1px var(--pf-line); scrollbar-width: none; }
+.lg-toc::-webkit-scrollbar { display: none; }
 @media (min-width: 1000px) { .lg-toc { position: sticky; top: 96px; max-height: calc(100vh - 120px); overflow: auto; } }
 .lg-toc__title { font-weight: 800; font-size: .82rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pf-ink-2); margin-bottom: 10px; }
 .lg-toc ol { list-style: none; counter-reset: toc; display: grid; gap: 0; padding: 0; margin: 0; }
